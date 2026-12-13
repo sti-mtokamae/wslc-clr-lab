@@ -1,0 +1,21 @@
+{
+  "folders": [
+    { "path": ".." }
+  ],
+  "settings": {
+    "calva.replConnectSequences": [
+      {
+        "name": "ClojureCLR (.NET host, experimental)",
+        "projectType": "custom",
+        "projectRootPath": ["wslc-clr-lab"],
+        "customJackInCommandLine": "pwsh -NoProfile -File scripts/start-nrepl.ps1",
+        "nReplPortFile": [".nrepl-port"],
+        "selectedPortBehaviour": "connect",
+        "autoSelectForJackIn": true,
+        "autoSelectForConnect": true,
+        "cljsType": "none",
+        "replSessionNames": { "primary": "clr" }
+      }
+    ]
+  }
+}
