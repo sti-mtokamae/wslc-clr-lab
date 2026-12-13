@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PlatformTarget>x64</PlatformTarget>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WSL.Containers" Version="3.0.5" />
+    <PackageReference Include="Clojure" Version="1.12.6" />
+    <PackageReference Include="clojure.tools.nrepl" Version="0.1.0-alpha2" />
+    <None Update="notebooks\**\*.clj" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="dev\**\*.clj" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

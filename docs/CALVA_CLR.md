@@ -1,0 +1,94 @@
+# Calva + ClojureCLR の接続実験
+
+2026-12-13、Windows の .NET host に組み込んだ ClojureCLR へ、Calva から nREPL 接続して確認した。
+プロジェクト管理は引き続き `.csproj` + NuGet + MSBuild。JVM、Docker、deps.edn は追加していない。
+
+## 確認できたこと
+
+| 操作 | 実測結果 |
+| --- | --- |
+| Calva の Generic 接続 | localhost の CLR nREPL へ接続成功 |
+| Calva / Backseat Driver から評価 | ClojureCLR `1.12.6`、`.NET 10.0.16`、同じ CLR プロセスを確認 |
+| Var と CLR オブジェクトの保持 | `SessionSettings` オブジェクトと atom を別の評価でも参照・更新できた |
+| WSLc SDK 呼出し | 前提条件の不足は 0 |
+| レシピ読込みと Linux 実行 | `run-linux` で `/bin/uname -s` を実行。終了コード `0`、標準出力 `Linux\n`、標準エラー空 |
+| 結果の保持 | `WslcClrLab.ProcessResult` として次の評価でも観察できた |
+| 例外と復帰 | 意図した CLR 例外が Calva に表示され、その後も同じプロセスで評価できた |
+
+コンテナと専用 SDK session は `run-linux` の finally で終了する。
+このプロジェクトの作業ディレクトリ・Calva のプロジェクトルートは、どちらも `C:\dev\wslc-clr-lab` とする。
+Generic の既定 session 名は `clj`、専用設定では `clr`。
+これは Calva の表示上の名前で、どちらも実行エンジンは CLR。
+
+## 再現手順：起動してから接続
+
+初回準備・locked restore は [README](../README.md#初回準備) のとおり。
+
+```powershell
+cd C:\dev\wslc-clr-lab
+.\scripts\start-nrepl.ps1
+```
+
+スクリプトは `.local/nrepl-app/` にビルドして起動する。通常の console REPL の `bin/` とは別の出力先。
+host は IPv4 `127.0.0.1` の空きポートを選び、`.nrepl-port` と起動メッセージへポート番号を出す。
+同時起動は `.local/nrepl-host.lock` で防ぐ。起動中の nREPL host へ再ビルドは行わない。
+
+1. VS Code で **`C:\dev\wslc-clr-lab` フォルダー自体**を開く。
+2. **Ctrl＋Shift＋P** から **Calva: Connect to a Running REPL Server in the Project** を実行する。
+3. プロジェクトルートを求められたら **`C:\dev\wslc-clr-lab`** を選ぶ。
+4. 専用の **ClojureCLR (.NET host, experimental)** が自動選択され、`.nrepl-port` のポートへ接続する設定。種類の選択を求められた場合も同じ名前を選ぶ。手動接続には **Generic** も使える。ポート入力を求められたら、起動メッセージの `127.0.0.1:番号` を指定する。
+5. `notebooks/connection.clj` の式を評価する。
+
+```clojure
+(in-ns 'user)
+[(clojure-version)
+ (System.Runtime.InteropServices.RuntimeInformation/FrameworkDescription)
+ (WslcClrLab.Lab/Probe)]
+```
+
+接続解除だけでは外部起動した host は終了しない。実行中の Linux 操作が返った後、実験用 host を終了するには次を評価する。
+
+```clojure
+(in-ns 'user)
+(WslcClrLab.Lab/Stop)
+```
+
+正常終了時は `.nrepl-port` を削除する。プロセスを強制終了した場合はファイルが残り得るので、そこにある番号だけで起動中とは判断しない。
+
+## Calva から起動する（Jack-in の確認手順）
+
+[.vscode/settings.json](../.vscode/settings.json) は Calva 公式の custom Jack-in 設定を使う。
+`autoSelectForJackIn`・`autoSelectForConnect` と `projectRootPath` で lab を選び、`selectedPortBehaviour: connect` でポートファイルから接続する構成。
+`JACK_IN_NREPL_PORT_FILE` が渡された場合、host はそのファイルへポートを書く。
+
+1. 初回準備の restore を終え、VS Code で **`C:\dev\wslc-clr-lab` フォルダー自体**を開く。
+2. 同じ lab で外部起動した nREPL が動いている場合は、処理が返った後に `(WslcClrLab.Lab/Stop)` で終了する。再起動すると Var に保持した値は失われる。
+3. **Ctrl＋Shift＋P** → **Calva: Start a Project REPL and Connect (aka Jack-In)** を実行する。
+4. 起動後、`notebooks/connection.clj` の式を評価して CLR と WSLc の応答を確認する。
+5. host の終了は上記の `Lab/Stop`。接続解除だけでプロセスが終了したと判断しない。
+
+2026-12-13、別フォルダーで同じ起動スクリプトを実行し、Calva と同じ `JACK_IN_NREPL_PORT_FILE` の受渡しを検証した。
+ビルド・動的ポート通知・nREPL 経由の CLR 評価・別評価での Var 保持・`Lab/Stop` による終了コード0・ポートファイル削除が成功した。
+検証用 host は終了し、既存の Calva 接続用 host は維持した。
+
+**Calva UI から Jack-in を実行して自動接続する一連の操作は、まだ未検証。**
+手動起動後の Generic 接続・Calva／Backseat Driver からの評価は実測済みで、上記のスクリプト単体の検証と区別する。
+
+## パッケージの制約と起動アダプター
+
+使用パッケージは NuGet `clojure.tools.nrepl` **0.1.0-alpha2**。実験段階として扱う。
+この版の `start-server!` は数値の host も `Dns.GetHostEntry` で引き直し、先頭アドレスを選ぶ。
+この PC では `127.0.0.1` 指定でもネットワークインターフェースの IPv6 アドレスになり、IPv4 localhost から接続できなかった。
+該当 host は停止し、[dev/nrepl.clj](../dev/nrepl.clj) で `IPAddress.Loopback` に明示的に bind するアダプターへ変更した。
+変更後の実際の TCP 待受が `127.0.0.1` であることと Calva 接続成功を確認した。ライブラリ本体のソースは変更していない。
+内部の server/listen と middleware を使うため、パッケージ更新時には再検証が必要。
+
+例外のメッセージは表示できたが、Backseat Driver が返す詳細 stacktrace は空だった。
+補完・定義ジャンプ・デバッガ・interrupt・複数クライアント間の状態分離は未検証。JVM 用 cider-nrepl の全機能が使えるとは扱わない。
+
+## 参考
+
+- [Calva の custom 接続・Jack-in](https://calva.io/connect-sequences/)
+- [Calva + ClojureCLR の既存 starter](https://github.com/PEZ/clojure-clr-starter)
+- [CLR nREPL のソース](https://github.com/clojure/clr.tools.nrepl)
+- [NuGet clojure.tools.nrepl 0.1.0-alpha2](https://www.nuget.org/packages/clojure.tools.nrepl/0.1.0-alpha2)

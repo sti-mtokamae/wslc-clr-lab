@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0-windows10.0.19041": {
+      "Clojure": {
+        "type": "Direct",
+        "requested": "[1.12.6, )",
+        "resolved": "1.12.6",
+        "contentHash": "Z1Enylcjd+173ccnKQEis7vQNCqDiWDVzR+pU21N9+v56Wo1PksKgcCEuo83zvcRIsdXT9cw66Gz7ve78Aq1EA==",
+        "dependencies": {
+          "DynamicLanguageRuntime": "1.3.5",
+          "Microsoft.Extensions.DependencyModel": "10.0.11",
+          "System.Runtime.Serialization.Formatters": "10.0.11",
+          "clojure.core.specs.alpha": "0.5.82",
+          "clojure.spec.alpha": "0.6.250",
+          "clojure.tools.reader": "1.5.2"
+        }
+      },
+      "clojure.tools.nrepl": {
+        "type": "Direct",
+        "requested": "[0.1.0-alpha2, )",
+        "resolved": "0.1.0-alpha2",
+        "contentHash": "HcplZTxLz33AZV5i1NgtZBX61Jg+r12EbS0H1YEaYIW4n5mL+IzqfvtB8K4hbzfDeBgIzAp9ufT+RIf4ipv06A==",
+        "dependencies": {
+          "clojure.tools.reader": "1.4.2"
+        }
+      },
+      "Microsoft.WSL.Containers": {
+        "type": "Direct",
+        "requested": "[3.0.5, )",
+        "resolved": "3.0.5",
+        "contentHash": "Ao/HjKd2nXfaB0/MGRqrEN2pCT1yStZ+tXJz6JVMf0UJNkoHv41b8r9NJ9feEt64BPQNLIf/zcz03whbK1Bxvg=="
+      },
+      "clojure.core.specs.alpha": {
+        "type": "Transitive",
+        "resolved": "0.5.82",
+        "contentHash": "tbzNtDbnRLyWgzKG5ntg2kstUgrTn9LQDG8JNxofDmBUGkUnEXg/OwL1vT3mJT2z4Qx3l9rz0IwJ8rKyCt6pKg==",
+        "dependencies": {
+          "clojure.spec.alpha": "0.6.250"
+        }
+      },
+      "clojure.spec.alpha": {
+        "type": "Transitive",
+        "resolved": "0.6.250",
+        "contentHash": "iRFKSStrrB0VRoAftjvTujO7tTdJ0vGXhVWiJJwX2MAS592z2Qcz/hAx+CJee2S1GHAtJEeL88W8q5Qy5nIb/A==",
+        "dependencies": {
+          "clojure.test.check": "1.1.4"
+        }
+      },
+      "clojure.test.check": {
+        "type": "Transitive",
+        "resolved": "1.1.4",
+        "contentHash": "fQ3bIBuRaiDDwolE6VQw+GZMlHgyeZJyIgIMJBkAIYec8WVOUZApFRZ+G7rWvc6qoh3ikghtYIuxd47qSCV5iQ=="
+      },
+      "clojure.tools.reader": {
+        "type": "Transitive",
+        "resolved": "1.5.2",
+        "contentHash": "8lvZyjwJ411TiV+lPUanPJu1+TwqnnWA8r13Zf/h/HYtqkduWuly9mWk1BgljQ77uovqaJLDp2o95nFdoALkZw=="
+      },
+      "DynamicLanguageRuntime": {
+        "type": "Transitive",
+        "resolved": "1.3.5",
+        "contentHash": "HHCVAlsIe8eBuj0bxh+0zCflYPeu+WSmP5iJ2J+oqd9wa1j7kcw70hiGPxoDPSoLM/RRLGXUdvj7ISkelxLpNw==",
+        "dependencies": {
+          "System.CodeDom": "8.0.0"
+        }
+      },
+      "Microsoft.Extensions.DependencyModel": {
+        "type": "Transitive",
+        "resolved": "10.0.11",
+        "contentHash": "PJPtFYsZ+r+uz9qqXWUTEyKeJ1EiBGIJtqavkg9ZXijjGSFAk4Fgi5sqIxj+uAyLZwEKgexDUQXhWhvU6l3+og=="
+      },
+      "System.CodeDom": {
+        "type": "Transitive",
+        "resolved": "8.0.0",
+        "contentHash": "WTlRjL6KWIMr/pAaq3rYqh0TJlzpouaQ/W1eelssHgtlwHAH25jXTkUphTYx9HaIIf7XA6qs/0+YhtLEQRkJ+Q=="
+      },
+      "System.Runtime.Serialization.Formatters": {
+        "type": "Transitive",
+        "resolved": "10.0.11",
+        "contentHash": "KOZH9inqeBksYSVfvR7nJbR4bwNH3oDoe35Zu8QoUCPqCsoI/IXIsENevG9JSY8bl7D8jP3GBDn39HJwa3QC4Q=="
+      }
+    },
+    "net10.0-windows10.0.19041/win-x64": {
+      "Microsoft.WSL.Containers": {
+        "type": "Direct",
+        "requested": "[3.0.5, )",
+        "resolved": "3.0.5",
+        "contentHash": "Ao/HjKd2nXfaB0/MGRqrEN2pCT1yStZ+tXJz6JVMf0UJNkoHv41b8r9NJ9feEt64BPQNLIf/zcz03whbK1Bxvg=="
+      }
+    }
+  }
+}

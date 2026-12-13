@@ -1,0 +1,13 @@
+.dotnet/
+.local/
+bin/
+obj/
+.vs/
+.nrepl-port
+
+# Per-user settings and local credentials; share examples explicitly if needed.
+*.user
+*.suo
+.env
+.env.*
+!.env.example
