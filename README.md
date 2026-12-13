@@ -28,6 +28,7 @@ SDK sessionと、普段の `wslc` CLIが使うsessionは同じものとして扱
 | [notebooks/connection.clj](notebooks/connection.clj) | CLRとWSLcの型・前提条件を確認するレシピ |
 | [notebooks/session.clj](notebooks/session.clj) | Clojureからsession・containerを作成し、Linuxコマンドを呼ぶレシピ |
 | [checks/smoke.clj](checks/smoke.clj) | 正常終了と失敗終了の実接続検査 |
+| [checks/nrepl-lifecycle.ps1](checks/nrepl-lifecycle.ps1) | 接続を保持した nREPL の終了と再起動の検査 |
 | [scripts/start-nrepl.ps1](scripts/start-nrepl.ps1)・[dev/nrepl.clj](dev/nrepl.clj) | Calva 接続用 CLR nREPL の起動と localhost 固定 |
 | [docs/CALVA_CLR.md](docs/CALVA_CLR.md) | Calva での接続手順・実測結果・未検証の範囲 |
 
@@ -75,6 +76,15 @@ SDKの版を更新する際は `global.json` とbootstrapの配布SHA-512をセ�
 
 ## 対話する
 
+REPL は必要なときに起動し、使い終わったら終了する。Var の値はそのプロセスでの対話中だけ保持される。
+次回の作業は `notebooks/` のレシピを読み込んで再開する。
+
+Calva からの起動設定は、lab フォルダーを開き **Ctrl＋Shift＋P → Calva: Start a Project REPL and Connect (aka Jack-In)**。
+終了は、実行中の Linux 操作が返った後に `(WslcClrLab.Lab/Stop)` を評価する。
+設定・検証範囲と手動起動の代替手順は [Calva ガイド](docs/CALVA_CLR.md) を参照。Calva UI からの Jack-in は一連の操作をまだ検証していない。
+
+コンソールから対話する場合:
+
 ```powershell
 .\dotnet.ps1 run --no-build
 ```
@@ -114,6 +124,14 @@ image取得・session起動の処理全体に対するtimeout・キャンセル�
 .\dotnet.ps1 run --no-build -- --eval '(load-file "checks/smoke.clj")'
 ```
 
+nREPL の起動・終了・再起動だけを検査する場合（Linux container/session は起動しない）:
+
+```powershell
+.\checks\nrepl-lifecycle.ps1
+```
+
+検査用出力と作業ディレクトリは `.local/nrepl-check/`。独立した検査用ホストで、接続を保持したままの終了を2回確認する。
+
 ## 確認結果と次の範囲
 
 2026-12-13、Git の公開対象のソース・設定・文書だけを別フォルダーへコピーし、生成物のない状態から再作成を確認した。
@@ -124,6 +142,7 @@ SDK の新規ダウンロード・SHA-512 検証・展開、空の NuGet 保存�
 2026-12-13、Calva から CLR nREPL への Generic 接続、式の評価、CLR オブジェクトの保持、WSLc 経由の Linux 実行、例外後の評価継続まで確認した。
 起動手順と custom Jack-in の設定は [Calva 接続ガイド](docs/CALVA_CLR.md) を参照。
 起動スクリプト・Calva 用ポートファイルの通知・nREPL 評価・正常終了も別フォルダーで確認済み。Calva UI からの Jack-in の一連の操作と補完等は未検証。
+接続を保持したまま終了するとプロセスが残る問題を専用 host 側で修正し、終了コード0・ポートファイル削除・再起動を含む検査が2回連続で成功した。
 
 2026-12-12の確認結果:
 

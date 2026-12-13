@@ -80,7 +80,12 @@ internal static class Program
             if (args is ["--nrepl", var portText] && int.TryParse(portText, out var port)
                 && port is >= 0 and <= 65535)
             {
-                return RunNrepl(port, loadString);
+                var exitCode = RunNrepl(port, loadString);
+                // The alpha nREPL package leaves client futures alive after
+                // stopping its listener. This standalone host owns the process:
+                // finish server/port-file/lock cleanup before ending all clients.
+                Environment.Exit(exitCode);
+                return exitCode;
             }
 
             if (args.Length != 0)
