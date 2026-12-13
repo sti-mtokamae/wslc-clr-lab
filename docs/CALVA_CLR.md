@@ -17,7 +17,7 @@
 
 コンテナと専用 SDK session は `run-linux` の finally で終了する。
 このプロジェクトの作業ディレクトリ・Calva のプロジェクトルートは、どちらも `C:\dev\wslc-clr-lab` とする。
-親フォルダー `C:\dev` のツリーも、lab 内の `.code-workspace` を開くことで表示できる。workspace のルートと、この lab のプロジェクトルートは別に設定する。
+`C:\dev` は複数の独立した clone 先を横断するための workspace として扱い、この lab の都合で設定や開き方を変えない。
 Generic の既定 session 名は `clj`、専用設定では `clr`。
 これは Calva の表示上の名前で、どちらも実行エンジンは CLR。
 
@@ -38,7 +38,9 @@ cd C:\dev\wslc-clr-lab
 host は IPv4 `127.0.0.1` の空きポートを選び、`.nrepl-port` と起動メッセージへポート番号を出す。
 同時起動は `.local/nrepl-host.lock` で防ぐ。起動中の nREPL host へ再ビルドは行わない。
 
-1. VS Code で lab 単体を開くか、後述の **lab 内の `.code-workspace`** を開いて親フォルダーのツリーを表示する。
+以下は **lab 単体を開いた場合の専用設定による手順**。親フォルダーを開いたまま使う場合の制約は後述。
+
+1. VS Code で lab 単体を開く。
 2. **Ctrl＋Shift＋P** から **Calva: Connect to a Running REPL Server in the Project** を実行する。
 3. プロジェクトルートを求められたら **`C:\dev\wslc-clr-lab`** を選ぶ。用意した専用設定では `projectRootPath` で指定する。
 4. 専用の **ClojureCLR (.NET host, experimental)** を選ぶ。lab 単体の設定では自動選択される。`.nrepl-port` のポートへ接続する設定で、手動接続には **Generic** も使える。ポート入力を求められたら、起動メッセージの `127.0.0.1:番号` を指定する。
@@ -70,7 +72,9 @@ host は IPv4 `127.0.0.1` の空きポートを選び、`.nrepl-port` と起動�
 `autoSelectForJackIn`・`autoSelectForConnect` と `projectRootPath` で lab を選び、`selectedPortBehaviour: connect` でポートファイルから接続する構成。
 `JACK_IN_NREPL_PORT_FILE` が渡された場合、host はそのファイルへポートを書く。
 
-1. 初回準備の restore を終え、VS Code で lab 単体を開くか、下記の lab 内の `.code-workspace` を開く。
+以下は lab 単体を開いた場合の確認手順で、横断 workspace での運用を置き換えるものではない。
+
+1. 初回準備の restore を終え、VS Code で lab 単体を開く。
 2. 同じ lab で外部起動した nREPL が動いている場合は、処理が返った後に `(WslcClrLab.Lab/Stop)` で終了する。再起動すると Var に保持した値は失われる。
 3. **Ctrl＋Shift＋P** → **Calva: Start a Project REPL and Connect (aka Jack-In)** を実行する。
    種類の選択を求められたら **ClojureCLR (.NET host, experimental)** を選ぶ。
@@ -84,20 +88,19 @@ host は IPv4 `127.0.0.1` の空きポートを選び、`.nrepl-port` と起動�
 **Calva UI から Jack-in を実行して自動接続する一連の操作は、まだ未検証。**
 手動起動後の Generic 接続・Calva／Backseat Driver からの評価は実測済みで、上記のスクリプト単体の検証と区別する。
 
-## 親 workspace（C:\dev）から使う
+## 横断 workspace での扱いと未解決の点
 
-`C:\dev` を通常のフォルダーとして開いているだけでは、子フォルダーの `.vscode/settings.json` は読み込まれない。
-設定を lab 内に閉じるため、[wslc-clr-lab-parent.code-workspace](../wslc-clr-lab-parent.code-workspace) を用意している。
+各リポジトリの依存・起動方法・専用設定は、それぞれのリポジトリ内に閉じる。
+横断 workspace に lab 固有の設定を追加したり、lab 用 workspace へ切り替えたりする方法は採用しない。
 
-1. **File → Open Workspace from File** で `C:\dev\wslc-clr-lab\wslc-clr-lab-parent.code-workspace` を開く。
-2. Explorer は親フォルダー `C:\dev` のツリーを表示する。
-3. lab 内の notebook を開いて Jack-in を実行する。専用設定がプロジェクトルート **`C:\dev\wslc-clr-lab`** を選ぶ。
+`C:\dev` を通常のフォルダーとして開いているだけでは、子リポジトリの `.vscode/settings.json` は workspace 設定として読み込まれない。
+この制約を、子の設定が自動で有効になるものとして説明しない。
+標準 Calva の custom Jack-in 設定をこの構成でどう発見・適用するかは、まだ解決していない。
 
-workspace ファイルの `folders: [{ "path": ".." }]` が親を表示し、そのファイル内の `settings` が Calva の設定を持つ。
-`C:\dev\.vscode\settings.json` やユーザー共通設定への追加・変更は不要。
-現在の通常の親フォルダー workspace から、この lab 用 workspace を開き直す操作は必要になる。表示するフォルダーと、設定の保存先を区別する。
-この workspace は lab 用で、他のプロジェクトの接続設定を統合するものではない。`projectRootPath` の子フォルダー名は `wslc-clr-lab` を前提としており、clone 先を改名した場合は調整する。
-ファイルの JSON とパスの解決は確認済みだが、この workspace を VS Code で開いて Jack-in する一連の操作は未検証。
+リポジトリ内の `scripts/start-nrepl.ps1` は、親 workspace の設定に依存せず host を起動できる。
+初回の Calva 実験では親 workspace から Generic 接続を行い、評価に成功した。
+ただし、その実験だけでリポジトリごとのルーティングや複数 REPL の独立した運用まで確認できたとは扱わない。
+起動処理の完結性と、エディター側の接続設定・適切なプロジェクトルートへのルーティングを、別の確認項目として進める。
 
 ## パッケージの制約と起動アダプター
 

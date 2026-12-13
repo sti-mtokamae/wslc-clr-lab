@@ -31,7 +31,6 @@ SDK sessionと、普段の `wslc` CLIが使うsessionは同じものとして扱
 | [checks/nrepl-lifecycle.ps1](checks/nrepl-lifecycle.ps1) | 接続を保持した nREPL の終了と再起動の検査 |
 | [scripts/start-nrepl.ps1](scripts/start-nrepl.ps1)・[dev/nrepl.clj](dev/nrepl.clj) | Calva 接続用 CLR nREPL の起動と localhost 固定 |
 | [docs/CALVA_CLR.md](docs/CALVA_CLR.md) | Calva での接続手順・実測結果・未検証の範囲 |
-| [wslc-clr-lab-parent.code-workspace](wslc-clr-lab-parent.code-workspace) | 親フォルダーのツリーを表示し、lab 内の設定で Calva を使う workspace |
 
 ## 初回準備
 
@@ -80,9 +79,10 @@ SDKの版を更新する際は `global.json` とbootstrapの配布SHA-512をセ�
 REPL は必要なときに起動し、使い終わったら終了する。Var の値はそのプロセスでの対話中だけ保持される。
 次回の作業は `notebooks/` のレシピを読み込んで再開する。
 
-Calva からの起動は **Ctrl＋Shift＋P → Calva: Start a Project REPL and Connect (aka Jack-In)**。
-lab 単体を開く方法と、lab 内の `.code-workspace` を開いて親フォルダーのツリーを表示する方法がある。後者は [親 workspace の設定](docs/CALVA_CLR.md#親-workspacecdevから使う) を参照。
-どちらも設定ファイルは lab 内に置き、親フォルダーの `.vscode/settings.json` への追加は不要。
+lab の起動処理・依存・レシピ・専用設定は、このリポジトリ内に置く。
+複数の clone 先をまとめて開く横断 workspace に、lab 固有の設定追加や lab 用 workspace への切替は要求しない。
+lab 単体を開いた場合の Calva Jack-in 設定は用意しているが、親フォルダーを開いたまま各リポジトリの設定を独立して使う連携は未整備。
+現時点ではリポジトリ内のスクリプトで host を起動できることと、Calva への接続実験が成功したことを分けて扱う。
 終了は、実行中の Linux 操作が返った後に `(WslcClrLab.Lab/Stop)` を評価する。
 設定・検証範囲と手動起動の代替手順は [Calva ガイド](docs/CALVA_CLR.md) を参照。Calva UI からの Jack-in は一連の操作をまだ検証していない。
 
