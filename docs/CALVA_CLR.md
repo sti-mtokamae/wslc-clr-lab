@@ -17,6 +17,7 @@
 
 コンテナと専用 SDK session は `run-linux` の finally で終了する。
 このプロジェクトの作業ディレクトリ・Calva のプロジェクトルートは、どちらも `C:\dev\wslc-clr-lab` とする。
+VS Code の workspace は `C:\dev` のままでもよい。workspace のルートと、この lab のプロジェクトルートは別に設定する。
 Generic の既定 session 名は `clj`、専用設定では `clr`。
 これは Calva の表示上の名前で、どちらも実行エンジンは CLR。
 
@@ -37,10 +38,10 @@ cd C:\dev\wslc-clr-lab
 host は IPv4 `127.0.0.1` の空きポートを選び、`.nrepl-port` と起動メッセージへポート番号を出す。
 同時起動は `.local/nrepl-host.lock` で防ぐ。起動中の nREPL host へ再ビルドは行わない。
 
-1. VS Code で **`C:\dev\wslc-clr-lab` フォルダー自体**を開く。
+1. VS Code で lab 単体を開くか、後述の親 workspace 用設定を追加して **`C:\dev` を開いたまま**使う。
 2. **Ctrl＋Shift＋P** から **Calva: Connect to a Running REPL Server in the Project** を実行する。
-3. プロジェクトルートを求められたら **`C:\dev\wslc-clr-lab`** を選ぶ。
-4. 専用の **ClojureCLR (.NET host, experimental)** が自動選択され、`.nrepl-port` のポートへ接続する設定。種類の選択を求められた場合も同じ名前を選ぶ。手動接続には **Generic** も使える。ポート入力を求められたら、起動メッセージの `127.0.0.1:番号` を指定する。
+3. プロジェクトルートを求められたら **`C:\dev\wslc-clr-lab`** を選ぶ。親 workspace の一覧に lab がない場合の選び方は後述。
+4. 専用の **ClojureCLR (.NET host, experimental)** を選ぶ。lab 単体の設定では自動選択される。`.nrepl-port` のポートへ接続する設定で、手動接続には **Generic** も使える。ポート入力を求められたら、起動メッセージの `127.0.0.1:番号` を指定する。
 5. `notebooks/connection.clj` の式を評価する。
 
 ```clojure
@@ -69,9 +70,10 @@ host は IPv4 `127.0.0.1` の空きポートを選び、`.nrepl-port` と起動�
 `autoSelectForJackIn`・`autoSelectForConnect` と `projectRootPath` で lab を選び、`selectedPortBehaviour: connect` でポートファイルから接続する構成。
 `JACK_IN_NREPL_PORT_FILE` が渡された場合、host はそのファイルへポートを書く。
 
-1. 初回準備の restore を終え、VS Code で **`C:\dev\wslc-clr-lab` フォルダー自体**を開く。
+1. 初回準備の restore を終え、VS Code で lab 単体を開くか、下記の親 workspace 用設定を追加する。
 2. 同じ lab で外部起動した nREPL が動いている場合は、処理が返った後に `(WslcClrLab.Lab/Stop)` で終了する。再起動すると Var に保持した値は失われる。
 3. **Ctrl＋Shift＋P** → **Calva: Start a Project REPL and Connect (aka Jack-In)** を実行する。
+   親 workspace では **ClojureCLR (.NET host, experimental)** を選ぶ。
 4. 起動後、`notebooks/connection.clj` の式を評価して CLR と WSLc の応答を確認する。
 5. host の終了は上記の `Lab/Stop`。接続解除だけでプロセスが終了したと判断しない。
 
@@ -81,6 +83,32 @@ host は IPv4 `127.0.0.1` の空きポートを選び、`.nrepl-port` と起動�
 
 **Calva UI から Jack-in を実行して自動接続する一連の操作は、まだ未検証。**
 手動起動後の Generic 接続・Calva／Backseat Driver からの評価は実測済みで、上記のスクリプト単体の検証と区別する。
+
+## 親 workspace（C:\dev）から使う
+
+VS Code で `C:\dev` を開いている場合、子フォルダーの `.vscode/settings.json` は workspace 設定として読み込まれない。
+`C:\dev\.vscode\settings.json` の既存 `calva.replConnectSequences` 配列に、次の要素を追加する。他の接続設定や項目は維持する。
+
+```json
+{
+  "name": "ClojureCLR (.NET host, experimental)",
+  "projectType": "custom",
+  "projectRootPath": ["wslc-clr-lab"],
+  "customJackInCommandLine": "pwsh -NoProfile -File scripts/start-nrepl.ps1",
+  "nReplPortFile": [".nrepl-port"],
+  "selectedPortBehaviour": "connect",
+  "autoSelectForJackIn": false,
+  "autoSelectForConnect": false,
+  "cljsType": "none",
+  "replSessionNames": { "primary": "clr" }
+}
+```
+
+親 workspace では他のプロジェクトも扱うため、接続設定はメニューで選ぶ。
+最初の Project Root 一覧に lab がない場合は workspace の `C:\dev` を選び、続く種類の一覧で上記の ClojureCLR 設定を選ぶ。
+専用設定の `projectRootPath` が優先され、実際の起動先・作業ディレクトリ・ポートファイルの基準は **`C:\dev\wslc-clr-lab`** になる。
+root が切り替わった旨の Calva 出力が出る場合がある。初期の選択画面と、実際に使うプロジェクトルートを区別する。
+親 workspace 自体の設定は各利用者のローカル設定で、このリポジトリには含めない。
 
 ## パッケージの制約と起動アダプター
 

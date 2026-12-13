@@ -79,7 +79,8 @@ SDKの版を更新する際は `global.json` とbootstrapの配布SHA-512をセ�
 REPL は必要なときに起動し、使い終わったら終了する。Var の値はそのプロセスでの対話中だけ保持される。
 次回の作業は `notebooks/` のレシピを読み込んで再開する。
 
-Calva からの起動設定は、lab フォルダーを開き **Ctrl＋Shift＋P → Calva: Start a Project REPL and Connect (aka Jack-In)**。
+Calva からの起動は **Ctrl＋Shift＋P → Calva: Start a Project REPL and Connect (aka Jack-In)**。
+lab 単体を開く方法と、`C:\dev` の親 workspace を開いたまま専用設定を選ぶ方法がある。後者は [親 workspace の設定](docs/CALVA_CLR.md#親-workspacecdevから使う) を参照。
 終了は、実行中の Linux 操作が返った後に `(WslcClrLab.Lab/Stop)` を評価する。
 設定・検証範囲と手動起動の代替手順は [Calva ガイド](docs/CALVA_CLR.md) を参照。Calva UI からの Jack-in は一連の操作をまだ検証していない。
 
