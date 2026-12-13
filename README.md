@@ -68,6 +68,7 @@ SDKの版を更新する際は `global.json` とbootstrapの配布SHA-512をセ�
 | `.local/nuget/`・`.local/dotnet-home/` | `.csproj`、`packages.lock.json`、`NuGet.Config`、`dotnet.ps1` | `./dotnet.ps1 restore --locked-mode` |
 | `bin/`・`obj/` | ソースと `.csproj` | `./dotnet.ps1 build --no-restore` |
 | `.local/nrepl-app/`・`.nrepl-port`・host lock | `scripts/start-nrepl.ps1`、`dev/nrepl.clj` | `./scripts/start-nrepl.ps1` |
+| `.calva/repl.calva-repl`・旧形式の output window | Calva 接続ガイド | Calva の接続・画面表示で作成。共有画面の配置に関する注意はガイドを参照 |
 | `.local/session/` の VHD・image cache | `notebooks/session.clj` の session 設定・image 指定 | 初回の `run-linux` または smoke 検査で作成 |
 | `.local/` の個人用メモ・診断用ファイル | 利用に必要な手順は README と Calva ガイドに記載 | 通常の利用には不要 |
 
@@ -148,7 +149,7 @@ SDK の新規ダウンロード・SHA-512 検証・展開、空の NuGet 保存�
 起動手順と custom Jack-in の設定は [Calva 接続ガイド](docs/CALVA_CLR.md) を参照。
 起動スクリプト・Calva 用ポートファイルの通知・nREPL 評価・正常終了も別フォルダーで確認済み。
 Joyride の Run User Script と同じコマンド入口から、横断 workspace のまま lab の `clr` REPL を起動・接続・評価・終了できた。
-人がメニューを操作した際の使い勝手と、補完等は未確認。
+利用者によるメニューからの起動と、ウィンドウ再読み込み後に lab 配下の REPL ファイルが選ばれることも確認した。リポジトリごとの REPL 画面・履歴の自動分離と、補完等は未確認。
 接続を保持したまま終了するとプロセスが残る問題を専用 host 側で修正し、終了コード0・ポートファイル削除・再起動を含む検査が2回連続で成功した。
 
 2026-12-12の確認結果:
@@ -162,7 +163,7 @@ Joyride の Run User Script と同じコマンド入口から、横断 workspace
 
 まだ確認していないもの:
 
-- 人が Joyride のメニューを操作する際の使い勝手、複数の実プロジェクトの同時接続、補完・デバッガ等の対応範囲。共通スクリプト経由の起動・接続と、Calva／Backseat Driver からの評価は確認済み。
+- 複数の実プロジェクトの同時接続、REPL 画面・履歴の分離、補完・デバッガ等の対応範囲。共通スクリプト経由の起動・接続と、Calva／Backseat Driver からの評価は確認済み。
 - CLI側の既存コンテナをSDKから管理する方法、セッションの所有・再接続・異常終了時の後始末。
 - 常駐運用・GUI・Roslyn/MSBuild・Linux側.NET。C#とClojureCLRの役割分担も試作を通じて見直す。
 

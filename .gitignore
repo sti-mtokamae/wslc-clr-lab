@@ -4,6 +4,8 @@ bin/
 obj/
 .vs/
 .nrepl-port
+.calva/repl.calva-repl
+.calva/output-window/
 
 # Per-user settings and local credentials; share examples explicitly if needed.
 *.user
