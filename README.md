@@ -87,6 +87,7 @@ lab の起動処理・依存・レシピ・専用設定は、このリポジト�
 横断 workspace からの入口は、Joyride の共通ユーザースクリプトを使う。対象リポジトリのファイルを開き、**Joyride: Run User Script → repository_repl.cljs** を実行する。
 初回だけ Joyride の導入と `./scripts/install-joyride-launcher.ps1` による配置が必要。共通スクリプトはユーザー領域に1本置き、リポジトリ固有の設定は各リポジトリ内に置く。
 終了は、実行中の Linux 操作が返った後に `(WslcClrLab.Lab/Stop)` を評価する。
+終了済みの Jack-in 端末は片付けてよい。表示用の Output、起動端末、REPL 画面ファイルの違いはガイドに記載している。
 導入・操作・検証範囲と手動起動の代替手順は [Calva ガイド](docs/CALVA_CLR.md) を参照。lab 単体を開く場合の標準 Jack-in 設定も残している。
 
 コンソールから対話する場合:
