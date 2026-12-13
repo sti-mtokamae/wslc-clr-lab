@@ -30,6 +30,8 @@ SDK sessionと、普段の `wslc` CLIが使うsessionは同じものとして扱
 | [checks/smoke.clj](checks/smoke.clj) | 正常終了と失敗終了の実接続検査 |
 | [checks/nrepl-lifecycle.ps1](checks/nrepl-lifecycle.ps1) | 接続を保持した nREPL の終了と再起動の検査 |
 | [scripts/start-nrepl.ps1](scripts/start-nrepl.ps1)・[dev/nrepl.clj](dev/nrepl.clj) | Calva 接続用 CLR nREPL の起動と localhost 固定 |
+| [scripts/joyride/repository_repl.cljs](scripts/joyride/repository_repl.cljs) | 開いているファイルの所属リポジトリから Calva 設定を読む共通入口 |
+| [scripts/install-joyride-launcher.ps1](scripts/install-joyride-launcher.ps1) | 共通入口を Joyride のユーザースクリプトとして配置 |
 | [docs/CALVA_CLR.md](docs/CALVA_CLR.md) | Calva での接続手順・実測結果・未検証の範囲 |
 
 ## 初回準備
@@ -81,10 +83,10 @@ REPL は必要なときに起動し、使い終わったら終了する。Var �
 
 lab の起動処理・依存・レシピ・専用設定は、このリポジトリ内に置く。
 複数の clone 先をまとめて開く横断 workspace に、lab 固有の設定追加や lab 用 workspace への切替は要求しない。
-lab 単体を開いた場合の Calva Jack-in 設定は用意しているが、親フォルダーを開いたまま各リポジトリの設定を独立して使う連携は未整備。
-現時点ではリポジトリ内のスクリプトで host を起動できることと、Calva への接続実験が成功したことを分けて扱う。
+横断 workspace からの入口は、Joyride の共通ユーザースクリプトを使う。対象リポジトリのファイルを開き、**Joyride: Run User Script → repository_repl.cljs** を実行する。
+初回だけ Joyride の導入と `./scripts/install-joyride-launcher.ps1` による配置が必要。共通スクリプトはユーザー領域に1本置き、リポジトリ固有の設定は各リポジトリ内に置く。
 終了は、実行中の Linux 操作が返った後に `(WslcClrLab.Lab/Stop)` を評価する。
-設定・検証範囲と手動起動の代替手順は [Calva ガイド](docs/CALVA_CLR.md) を参照。Calva UI からの Jack-in は一連の操作をまだ検証していない。
+導入・操作・検証範囲と手動起動の代替手順は [Calva ガイド](docs/CALVA_CLR.md) を参照。lab 単体を開く場合の標準 Jack-in 設定も残している。
 
 コンソールから対話する場合:
 
@@ -144,7 +146,9 @@ SDK の新規ダウンロード・SHA-512 検証・展開、空の NuGet 保存�
 
 2026-12-13、Calva から CLR nREPL への Generic 接続、式の評価、CLR オブジェクトの保持、WSLc 経由の Linux 実行、例外後の評価継続まで確認した。
 起動手順と custom Jack-in の設定は [Calva 接続ガイド](docs/CALVA_CLR.md) を参照。
-起動スクリプト・Calva 用ポートファイルの通知・nREPL 評価・正常終了も別フォルダーで確認済み。Calva UI からの Jack-in の一連の操作と補完等は未検証。
+起動スクリプト・Calva 用ポートファイルの通知・nREPL 評価・正常終了も別フォルダーで確認済み。
+Joyride の Run User Script と同じコマンド入口から、横断 workspace のまま lab の `clr` REPL を起動・接続・評価・終了できた。
+人がメニューを操作した際の使い勝手と、補完等は未確認。
 接続を保持したまま終了するとプロセスが残る問題を専用 host 側で修正し、終了コード0・ポートファイル削除・再起動を含む検査が2回連続で成功した。
 
 2026-12-12の確認結果:
@@ -158,7 +162,7 @@ SDK の新規ダウンロード・SHA-512 検証・展開、空の NuGet 保存�
 
 まだ確認していないもの:
 
-- Calva custom Jack-in の一連の操作、補完・デバッガ等の対応範囲。Calva と Backseat Driver から同じ CLR REPL で評価する基本動作は確認済み。
+- 人が Joyride のメニューを操作する際の使い勝手、複数の実プロジェクトの同時接続、補完・デバッガ等の対応範囲。共通スクリプト経由の起動・接続と、Calva／Backseat Driver からの評価は確認済み。
 - CLI側の既存コンテナをSDKから管理する方法、セッションの所有・再接続・異常終了時の後始末。
 - 常駐運用・GUI・Roslyn/MSBuild・Linux側.NET。C#とClojureCLRの役割分担も試作を通じて見直す。
 

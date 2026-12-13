@@ -43,7 +43,7 @@ host は IPv4 `127.0.0.1` の空きポートを選び、`.nrepl-port` と起動�
 1. VS Code で lab 単体を開く。
 2. **Ctrl＋Shift＋P** から **Calva: Connect to a Running REPL Server in the Project** を実行する。
 3. プロジェクトルートを求められたら **`C:\dev\wslc-clr-lab`** を選ぶ。用意した専用設定では `projectRootPath` で指定する。
-4. 専用の **ClojureCLR (.NET host, experimental)** を選ぶ。lab 単体の設定では自動選択される。`.nrepl-port` のポートへ接続する設定で、手動接続には **Generic** も使える。ポート入力を求められたら、起動メッセージの `127.0.0.1:番号` を指定する。
+4. 専用の **ClojureCLR (.NET host, experimental)** を選ぶ。lab 単体の設定では自動選択される。`.nrepl-port` のポートへ接続する設定で、手動接続には **Generic** も使える。ポート入力を求められたら、起動メッセージのポート番号を使い `127.0.0.1:番号` を指定する。
 5. `notebooks/connection.clj` の式を評価する。
 
 ```clojure
@@ -85,22 +85,53 @@ host は IPv4 `127.0.0.1` の空きポートを選び、`.nrepl-port` と起動�
 ビルド・動的ポート通知・nREPL 経由の CLR 評価・別評価での Var 保持・`Lab/Stop` による終了コード0・ポートファイル削除が成功した。
 接続を保持した状態での host 終了と再起動は `checks/nrepl-lifecycle.ps1` で検査できる。専用の検査用 host を使い、Linux は起動しない。
 
-**Calva UI から Jack-in を実行して自動接続する一連の操作は、まだ未検証。**
-手動起動後の Generic 接続・Calva／Backseat Driver からの評価は実測済みで、上記のスクリプト単体の検証と区別する。
+標準 Jack-in を単体フォルダーの画面から選ぶ一連の手動操作は未確認。
+横断 workspace で Joyride から同じ Calva コマンドへ設定を渡す経路は、下記のとおり実測済み。
 
-## 横断 workspace での扱いと未解決の点
+## 横断 workspace から Joyride で起動する
 
 各リポジトリの依存・起動方法・専用設定は、それぞれのリポジトリ内に閉じる。
 横断 workspace に lab 固有の設定を追加したり、lab 用 workspace へ切り替えたりする方法は採用しない。
 
-`C:\dev` を通常のフォルダーとして開いているだけでは、子リポジトリの `.vscode/settings.json` は workspace 設定として読み込まれない。
-この制約を、子の設定が自動で有効になるものとして説明しない。
-標準 Calva の custom Jack-in 設定をこの構成でどう発見・適用するかは、まだ解決していない。
+子リポジトリの `.vscode/settings.json` を、VS Code が親 workspace の設定として自動で読むわけではない。
+共通の [Joyride スクリプト](../scripts/joyride/repository_repl.cljs) が対象リポジトリの設定を読み、Calva の `jackIn` コマンドに接続設定を引数で渡す。
 
-リポジトリ内の `scripts/start-nrepl.ps1` は、親 workspace の設定に依存せず host を起動できる。
-初回の Calva 実験では親 workspace から Generic 接続を行い、評価に成功した。
-ただし、その実験だけでリポジトリごとのルーティングや複数 REPL の独立した運用まで確認できたとは扱わない。
-起動処理の完結性と、エディター側の接続設定・適切なプロジェクトルートへのルーティングを、別の確認項目として進める。
+### 初回導入
+
+検証版は Joyride 0.0.93 / Calva 2.0.614。VS Code CLI `code` が使える PowerShell で実行する。
+
+```powershell
+code --install-extension betterthantomorrow.joyride@0.0.93
+cd C:\dev\wslc-clr-lab
+.\scripts\install-joyride-launcher.ps1
+```
+
+installer が作るのは **`~/.config/joyride/scripts/repository_repl.cljs` の汎用スクリプト1本**。
+このコードに製品名・リポジトリの配置パス・起動設定は持たせず、実行時に対象リポジトリから読む。
+既存スクリプトと内容が異なる場合は上書きしない。更新時は内容を確認して installer の `-Force` を使う。
+
+### 普段の操作
+
+1. `C:\dev` を開いたまま、対象リポジトリ内のソースや設定ファイルを開く。lab なら `notebooks/connection.clj`。
+2. **Ctrl＋Shift＋P → Joyride: Run User Script** → **repository_repl.cljs** を選ぶ。
+3. 共通スクリプトが最も近い `.git` を持つリポジトリを特定し、その `.vscode/settings.json` の `calva.replConnectSequences` を読む。
+4. 設定が複数ある場合は選ぶ。`projectRootPath` はそのリポジトリを基準に解決し、絶対パスへ変換した設定を Calva に渡す。
+5. 接続後は lab のフォームを評価する。終了は、Linux 操作が返った後に `(WslcClrLab.Lab/Stop)`。
+
+Calva の REPL 出力ファイルを選択中の場合は起動せず、対象リポジトリのファイルを開くよう案内する。
+設定がない場合も親の設定へフォールバックしない。別リポジトリや入れ子の別 Git ルートを起動先とする設定は拒否する。
+
+### 検証範囲と制限
+
+共通処理の設定読取り、独立したリポジトリの識別、最も近い Git ルートの選択、設定不足・別リポジトリを起動先とする設定の拒否を確認した。
+Joyride から接続設定を直接 Calva へ渡す経路では、workspace が `C:\dev` のまま、project root が lab・session 名が `clr` となることと、CLR/.NET/WSLc SDK の評価成功を確認した。
+さらに Run User Script と同じコマンド入口からの再起動・接続・評価・`Lab/Stop` による終了を確認した。検証後の CLR REPL は停止した。
+ホストの起動メッセージを Calva が検出する `nREPL server started on port ... on host 127.0.0.1` に揃えた。
+親 workspace の設定ファイルは変更されていないことを比較確認している。
+
+試作の設定ファイル読取りは **厳密な JSON のみ**。VS Code で使えるコメントや末尾カンマを含む JSONC は未対応。
+複数の実プロジェクトの REPL を同時接続して切り替える運用と、人がメニューを操作した際の使い勝手は追加の確認項目。
+Joyride のエディター操作用 MCP と、CLR の評価に使う Calva Backseat Driver MCP は別サーバー。通常の手動利用に MCP の設定は不要。
 
 ## パッケージの制約と起動アダプター
 

@@ -23,7 +23,7 @@
                       ".nrepl-port")]
     (reset! state {:server server :port actual-port :port-file port-file})
     (spit port-file (str actual-port))
-    (println (str "ClojureCLR nREPL ready at nrepl://127.0.0.1:" actual-port))
+    (println (str "nREPL server started on port " actual-port " on host 127.0.0.1"))
     (println (str "CLR process: " (Environment/ProcessId)))
     actual-port))
 
