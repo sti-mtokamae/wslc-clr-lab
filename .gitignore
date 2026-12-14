@@ -2,6 +2,10 @@
 .local/
 bin/
 obj/
+**/bin/
+**/obj/
+**/.local/
+**/.nrepl-port
 .vs/
 .nrepl-port
 .calva/repl.calva-repl

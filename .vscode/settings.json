@@ -11,6 +11,16 @@
       "autoSelectForConnect": true,
       "cljsType": "none",
       "replSessionNames": { "primary": "clr" }
+    },
+    {
+      "name": "CLR Star Bridge (Razor + Datastar)",
+      "projectType": "custom",
+      "projectRootPath": ["app-projects", "clr-star-bridge"],
+      "customJackInCommandLine": "pwsh -NoProfile -File start.ps1",
+      "nReplPortFile": [".nrepl-port"],
+      "selectedPortBehaviour": "connect",
+      "cljsType": "none",
+      "replSessionNames": { "primary": "clr-star" }
     }
   ]
 }
