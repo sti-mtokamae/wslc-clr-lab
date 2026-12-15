@@ -1,0 +1,49 @@
+(ns pleasanter-browser.investigation
+  (:require [browser-repl.core :as browser]
+            [pleasanter-browser.core :as p]))
+
+(defn- nodes [selector] (array-seq (.querySelectorAll js/document selector)))
+
+(defn assert-page! [page-id]
+  (assert (= "http://127.0.0.1:25180/" (:url (p/status))) "Wrong URL")
+  (assert (= page-id (:page-id (p/status))) "Wrong runtime or reloaded page"))
+
+(defn template-menu []
+  {:page (p/status)
+   :tabs (mapv (fn [e] {:text (.-textContent e) :target (.getAttribute e "href")})
+               (nodes "#TemplateTabsContainer > ul a"))
+   :entries (mapv (fn [e] {:id (.getAttribute e "data-value") :title (.-textContent e)})
+                  (nodes ".template-selectable li[data-value]"))})
+
+(defn open-menu! [page-id]
+  (assert-page! page-id)
+  (let [link (first (filter #(= "新規作成" (.-textContent %)) (nodes "nav a")))]
+    (assert link "New menu is unavailable; check login/permissions")
+    (.click link)))
+
+(defn preview-inquiry! [page-id]
+  (assert-page! page-id)
+  (let [tab (browser/element "#TemplateTabsContainer a[href=\"#FieldSetCustomer\"]")
+        target (browser/element "li[data-value=Template30]")
+        selector (some-> target (.closest ".control-selectable"))]
+    (assert (and tab selector) "Open template menu first")
+    (.click tab)
+    (.removeClass (.siblings (js/jQuery target)) "ui-selected")
+    (.addClass (js/jQuery target) "ui-selected")
+    (p/call! "setTemplateData" (js/jQuery selector))))
+
+(defn inquiry-preview []
+  {:page (p/status)
+   :selected-id (some-> (browser/element "#TemplateId") .-value)
+   :title (some-> (browser/element "#SiteTitle") .-value)
+   :labels (mapv #(.-textContent %) (nodes "#CustomerTemplatesViewer label"))})
+
+(comment
+  ;; Read status first and replace this example with the current page-id.
+  ;; Opening/previewing sends requests, but does not create a site.
+  (p/status)
+  (open-menu! "<page-id>")
+  ;; Evaluate separately after the response arrives.
+  (count (:entries (template-menu)))
+  (preview-inquiry! "<page-id>")
+  (inquiry-preview))

@@ -1,6 +1,6 @@
 # Pleasanter の業務作成を紐解く計画
 
-2026-12-16 作成・棚卸し実施。DB の作成前基準と配布定義の照合まで完了。実行中の定義の観察、画面での業務作成はこれから。
+2026-12-16 作成・調査実施。DB の作成前基準、配布／実行中の定義、画面の候補・プレビューの照合まで完了。業務の作成はこれから。
 環境の準備・起動・停止は [README](README.md)、ブラウザー REPL は [browser/README](browser/README.md) を参照する。
 
 ## 目的と調査の軸
@@ -43,15 +43,15 @@ DB 内の業務設定を起点に、公式ガイド・定義ファイル・ソ�
 - [x] 起動前の DB・Web・REPL の状態と、ソース／実行先の版を記録する。
 - [x] DB を起動し、テーブル構造・件数を読み取りで調べる。`Sites`・`Items`・`Issues`・`Results`・`Tenants`・`Users` を入口にする。
 - [x] `Sites` の識別子・タイトル・種別・親子関係と `SiteSettings` の構造を調べ、既存の業務や設定の有無を確認する。
-- [ ] 配布元の `App_Data`、実行先のコピー、実行時の定義、DB の保存内容を照合する。
+- [x] 配布元の `App_Data`、実行先のコピー、実行時の定義、DB の保存内容を照合する。
 
 ここで「初期からあるもの」と「これから作るもの」の基準を作る。初期化の再実行や DB の破棄は棚卸しに使わない。
 
 ### 2. メニューと公式ガイドの照合
 
-- [ ] 左側のメニューから新規作成の選択肢を確認し、分類・名称・プレビューを読む。
-- [ ] 公式ガイドの [テーブル作成](https://www.pleasanter.org/ja/manual/users-guide/hands-on/basics/basic-operations-table/) と対応を確認する。ガイドとローカル版の差も記録する。
-- [ ] 問合せ管理を候補として、画面の選択値と `Template30` の対応をブラウザー REPL で確認する。
+- [x] 左側のメニューから新規作成の選択肢を確認し、分類・名称・プレビューを読む。
+- [x] 公式ガイドの [テーブル作成](https://www.pleasanter.org/ja/manual/users-guide/hands-on/basics/basic-operations-table/) と対応を確認する。ガイドとローカル版の差も記録する。
+- [x] 問合せ管理を候補として、画面の選択値と `Template30` の対応をブラウザー REPL で確認する。
 
 ### 3. 業務を一つ作成
 
@@ -85,13 +85,13 @@ REPL は既存の host・DI・DB 読取り・JavaScript 呼出しを入口にす
 Git に残すのは架空の例、調査手順、構造の説明、ソースの参照先、レシピ。
 実際の DB のスナップショットや通信記録は必要な範囲で `.local/investigation/` に置き、認証情報・接続文字列・個人情報を文書へ転記しない。
 
-次は Web・両 REPL を起動し、**実行時の定義と、手順2のメニューの選択肢の照合**へ進む。
+次は **手順3の、試験用の問合せ管理を一つ作成**へ進む。
 最初の DB 基準は取得済みなので、業務作成前に既存の基準ファイルを上書きしない。
 
 ## 2026-12-16 の棚卸し結果
 
 開始時の実験 DB は `exited`、専用 volume は存在。今回は DB だけを起動し、終了時に停止へ戻した。
-調査用 Web／REPL は起動せず、業務・レコードの作成や初期化の再実行も行っていない。
+この棚卸しでは Web／REPL は起動せず、業務・レコードの作成や初期化の再実行も行っていない。
 公式 clone は上記コミット、実行先 DLL の ProductVersion も `1.5.11.0+d54be4e20a404a2fea9a839b7649df2ff1c0f8c0` で一致。
 
 DB は PostgreSQL 16.15、`Implem.Pleasanter` スキーマの物理テーブルは99個。
@@ -119,7 +119,7 @@ JSON は双方809ファイルで、欠落・差異は0。設定本文用 JSON �
 この結果は、業務テンプレートの候補が DB の作成済みサイトとは別に存在することを裏付ける。
 ソース上では `Initializer.DefinitionFile("Template")` → `Def.SetTemplateDefinition` → `TemplateDefinitionCollection` が読込みの入口。
 業務作成時に、その定義から設定を適用して `Sites.SiteSettings` へ保存する経路と結び付く。
-実行中のコレクションと画面の候補が一致するかは、次の REPL／画面調査で確かめる。
+実行中のコレクションと画面の候補の照合結果は、下の調査記録を参照。
 
 ### 再取得する
 
@@ -134,3 +134,64 @@ cd C:\dev\wslc-clr-lab\app-projects\pleasanter-lab
 [inventory-db.ps1](scripts/inventory-db.ps1) と [db-inventory.sql](notebooks/db-inventory.sql) が構造・主要件数・サイト設定・全テーブルの件数を取得する。
 構造／サイト設定と全件数は別々の読取り専用トランザクションなので、厳密な前後比較では Web を停止して取得する。
 今回の基準は `.local/investigation/baseline-before-business.json`。実データを含み得るため Git 対象外。
+
+## 2026-12-16 の実行時定義・メニューの照合
+
+browser watch と `scripts/app.ps1 run-repl -BrowserRepl` で起動した。
+Calva で CLR の `pleasanter` とブラウザーの `pleasanter-browser-cljs` の両 session へ接続・評価できた。
+Web と CLR REPL は同じプロセスで、HTTP は `http://127.0.0.1:25180/`。
+既存 Edge プロファイルの認証済みページを利用し、認証情報は読み出していない。
+
+ブラウザー操作ツールは内部 Node runtime が見つからず起動できなかったため、今回はブラウザー REPL から DOM と既存 JavaScript 関数を操作した。
+画面画像の目視検査は行っていない。
+
+| 照合点 | 実行時・実ページで確認した結果 |
+| --- | --- |
+| CLR の定義 | `Def.TemplateDefinitionCollection` は404件。日本語202件・英語202件 |
+| メニュー取得 | 実 DOM の「新規作成」リンクをクリックすると `POST /items/0/templates` |
+| 画面の候補 | テンプレート選択 DOM の項目は202件。複数タブ内の項目を合計した数で、同時に見える件数ではない |
+| 分類 | 標準・プロジェクト・営業・顧客／サービス等の13タブを確認 |
+| 対象の対応 | 「顧客・サービス」の「問合せ管理」が `Template30`。CLR の ID・名称・言語とも一致 |
+| 選択操作 | 既存の `$p.setTemplateData` で選択を反映。`TemplateId` は `Template30`、仮タイトルは `問合せ管理` |
+| プレビュー取得 | `POST /items/0/previewtemplate`。タブの切替時にもプレビュー要求が発生する |
+| プレビュー項目 | 問合せ・回答・緊急度・問合せ種別・商品／サービス・状況・依頼者・対応者・添付資料等のラベルを確認 |
+| CLR の設定本文 | `ReferenceType: Issues`、一覧13項目・編集15項目。これは設定内の列数で、DOM のラベル数との一致を判定条件にはしていない |
+| 作成前の DB | 観察後も `Sites`・`Items`・`Issues`・`Results` は0件。作成要求は送信していない |
+
+公式の「テーブル作成」は、新規作成 → ひな形選択 → 作成 → タイトル入力という手順で、現在の画面にも対応するコントロールがある。
+ガイドの例は標準の期限付き／記録テーブル。この調査では業務用の標準テンプレート `Template30` を選んだ。
+[カスタムアプリのガイド](https://www.pleasanter.org/ja/manual/users-guide/site/site-custom-apps-new/) は複数サイト等の取込みを扱う別の経路なので、今回の単一テンプレートの経路と区別する。
+作成ダイアログ以降は、次の段階で実際に照合する。
+
+ソース上の対応は `ItemsController.Templates` → `SiteUtilities.Templates` → `TemplateTabsContainer`。
+ここで `context.Language` に合う定義を抽出するため、今回の日本語候補数は CLR の日本語定義数と一致した。
+プレビューは `ItemsController.PreviewTemplate` → `SiteUtilities.PreviewTemplate` → `IssueUtilities.PreviewTemplate`。
+`Template30` の設定をメモリー上で初期化し、画面のプレビューを生成する。
+
+### 保存したレシピで再確認する
+
+CLR session で [notebooks/investigation.clj](notebooks/investigation.clj) をロードしてから評価する。
+ファイルのロードだけでは DB の更新や業務作成を行わない。
+
+```clojure
+(load-file (System.IO.Path/Combine PleasanterLab.App/ProjectRoot "notebooks/investigation.clj"))
+(pleasanter-lab.investigation/template-counts)
+(pleasanter-lab.investigation/template-summary "Template30")
+```
+
+ブラウザー session では [browser/notebooks/pleasanter_browser/investigation.cljs](browser/notebooks/pleasanter_browser/investigation.cljs) を使う。
+ページ再読込みで page-id は変わる。下の例の値は、その都度取得した値へ置き換える。
+通信の完了を待ち、各フォームを別々に評価する。
+
+```clojure
+(require '[pleasanter-browser.core :as p]
+         '[pleasanter-browser.investigation :as i])
+(p/status)
+(i/open-menu! "<現在の page-id>")
+(count (:entries (i/template-menu)))
+(i/preview-inquiry! "<現在の page-id>")
+(i/inquiry-preview)
+```
+
+両レシピのロードと、ブラウザーページ再読込み後の候補取得・プレビュー再現を確認した。
+作成は、このレシピには含めていない。次は取得済みの DB 基準と照合しながら、試験用名称で一つ作る。
