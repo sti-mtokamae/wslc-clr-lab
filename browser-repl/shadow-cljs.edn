@@ -1,0 +1,12 @@
+{:source-paths ["src" "notebooks"]
+ :dependencies [[cider/cider-nrepl "0.58.0"]]
+ :cache-root ".local/shadow-cache"
+ :nrepl {:host "127.0.0.1" :port 29001}
+ :http {:host "127.0.0.1" :port 29630}
+ :socket-repl false
+ :dev-http {29631 {:host "127.0.0.1" :root ".local/public"}}
+ :builds {:browser {:target :browser
+                    :output-dir ".local/public/js"
+                    :asset-path "/js"
+                    :modules {:main {:entries [browser-repl.core]}}
+                    :devtools {:devtools-url "http://127.0.0.1:29630"}}}}

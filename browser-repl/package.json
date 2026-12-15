@@ -1,0 +1,6 @@
+{
+  "name": "wslc-clr-lab-browser-repl",
+  "private": true,
+  "version": "0.0.0",
+  "devDependencies": { "shadow-cljs": "3.5.14" }
+}

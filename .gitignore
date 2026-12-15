@@ -8,8 +8,11 @@ obj/
 **/.nrepl-port
 .vs/
 .nrepl-port
-.calva/repl.calva-repl
-.calva/output-window/
+**/.calva/repl.calva-repl
+**/.calva/output-window/
+
+# External repository; see app-projects/pleasanter-lab/README.md.
+/app-projects/pleasanter/
 
 # Per-user settings and local credentials; share examples explicitly if needed.
 *.user
