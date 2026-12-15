@@ -4,6 +4,7 @@
            [System.IO File Path]))
 
 (defonce notice (atom {:Title "通知待ち" :Message "REPL またはボタンから通知してください。"}))
+(defonce island-shell (atom {:Message "Server shell ready" :Visible true}))
 
 (defn define-view! [id source] (Views/Define (name id) source))
 
@@ -13,11 +14,22 @@
 
 (defn load-views! []
   ;; Use the project root, so .cshtml edits are visible without rebuilding.
-  (doseq [id [:notice :page]]
+  (doseq [id [:notice :islands :page]]
     (define-view! id (File/ReadAllText (Path/Combine "views" (str (name id) ".cshtml"))))))
 
 (defn render-notice [] (render-view :notice @notice))
-(defn page [] (render-view :page {:Notice (render-notice)}))
+(defn render-islands [] (render-view :islands @island-shell))
+(defn page [] (render-view :page {:Notice (render-notice)
+                                 :Islands (render-islands)
+                                 :BrowserRepl Web/BrowserReplEnabled}))
+
+(defn refresh-island-shell! [message]
+  (swap! island-shell assoc :Message message)
+  (Web/Publish (render-islands)))
+
+(defn show-island! [visible]
+  (swap! island-shell assoc :Visible visible)
+  (Web/Publish (render-islands)))
 
 (defn notify! [message]
   (swap! notice assoc :Message message)

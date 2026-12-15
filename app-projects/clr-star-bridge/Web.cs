@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Threading.Channels;
+using Microsoft.Extensions.FileProviders;
 using StarFederation.Datastar.DependencyInjection;
 using ClrClojure = clojure.clr.api.Clojure;
 
@@ -11,14 +12,28 @@ public static class Web
     private static CancellationTokenSource? stopping;
     private static readonly ConcurrentDictionary<Guid, Channel<string>> Subscribers = new();
     public static int Connections => Subscribers.Count;
+    public static bool BrowserReplEnabled { get; private set; }
 
-    public static string Start(int port)
+    public static string Start(int port) => StartCore(port, null);
+
+    public static string StartWithBrowser(int port, string publicRoot) => StartCore(port, Path.GetFullPath(publicRoot));
+
+    private static string StartCore(int port, string? publicRoot)
     {
         if (app != null) throw new InvalidOperationException("Web server already started. Call Web/Stop first.");
+        if (publicRoot != null && (!File.Exists(Path.Combine(publicRoot, "js", "main.js"))
+            || !File.Exists(Path.Combine(publicRoot, "react-host.js"))))
+            throw new InvalidOperationException("Prepare browser/start.ps1 before starting the React island example.");
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = [] });
         builder.WebHost.UseUrls($"http://127.0.0.1:{port}");
         builder.Services.AddDatastar();
         var candidate = builder.Build();
+        if (publicRoot != null)
+            candidate.UseStaticFiles(new StaticFileOptions
+            {
+                FileProvider = new PhysicalFileProvider(publicRoot), RequestPath = "/__browser-repl",
+                OnPrepareResponse = c => c.Context.Response.Headers.CacheControl = "no-store"
+            });
         stopping = new CancellationTokenSource();
         // Hold the Var, not its current function: REPL redefinition stays visible.
         var handler = ClrClojure.var("clr-star-bridge.recipes", "handle-request");
@@ -31,6 +46,7 @@ public static class Web
             throw;
         }
         app = candidate;
+        BrowserReplEnabled = publicRoot != null;
         return candidate.Urls.Single();
     }
 
@@ -46,7 +62,7 @@ public static class Web
         finally
         {
             app.DisposeAsync().GetAwaiter().GetResult();
-            app = null; stopping.Dispose(); stopping = null;
+            app = null; stopping.Dispose(); stopping = null; BrowserReplEnabled = false;
         }
     }
 

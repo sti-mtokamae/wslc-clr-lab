@@ -1,15 +1,16 @@
 # Pleasanter lab
 
 Pleasanter 専用の起動支援・検査・調査記録を、このフォルダーにまとめる。
-upstream の clone は隣の `../pleasanter/` に置く独立リポジトリで、支援コードは追加しない。
+Pleasanter 公式リポジトリのローカルコピーは隣の `../pleasanter/` に置き、lab の支援コードと分けて管理する。
 
 ```text
 app-projects/
-├─ pleasanter/          # upstream の clone（lab の Git 対象外）
+├─ pleasanter/          # 公式リポジトリの clone（lab の Git 対象外）
 └─ pleasanter-lab/      # lab で管理する支援コード
    ├─ README.md
    ├─ PleasanterLab.csproj・Program.cs  # 同一プロセスの REPL 用ホスト
    ├─ notebooks/       # 再評価する ClojureCLR レシピ
+   ├─ browser/         # ClojureScript REPL の適用・$p ラッパー・専用ガイド
    ├─ scripts/         # app.ps1・db.ps1・bootstrap-node.ps1
    ├─ checks/          # db.ps1・web.ps1・repl.ps1
    └─ .local/          # 実行環境・接続情報・Node・cache・診断記録（Git 対象外）
@@ -21,19 +22,27 @@ app-projects/
 Pleasanter は Windows ホスト、PostgreSQL は WSLc の専用コンテナと専用 volume で動かす構成。
 公式ソースから DB 初期化と Web のビルド・起動を行う。追加の起動ホストでは、同じプロセスの ClojureCLR REPL からアプリを観察・操作する。
 
+初回は「ソース取得 → .NET SDK 準備 → CodeDefiner で DB 初期化 → Web ビルド・起動確認 → ClojureCLR REPL」の順に進む。
+ブラウザー側も操作する場合は、最後に [browser/ のガイド](browser/README.md) へ進む。
+Web／ClojureCLR だけなら Java は不要。ブラウザー REPL は共用 bootstrap で JDK・Node.js を追加する。
+準備済みの再開では、使う Web／REPL の起動手順へ進む。ソースや設定を変えていなければ DB 初期化・Web 再ビルドは不要。
+
 ## ソース
 
-`C:\dev\wslc-clr-lab` で取得する。既存の clone があれば再取得は不要。
+以下は新規取得の手順。検証済みの版に固定し、`C:\dev\wslc-clr-lab` で実行する。
+既存の clone がある場合は再取得せず、`git -C app-projects/pleasanter rev-parse HEAD` で版を確認する。
 
 ```powershell
 cd C:\dev\wslc-clr-lab
-git clone --depth 1 --branch main https://github.com/Implem/Implem.Pleasanter.git app-projects/pleasanter
+git clone --no-checkout --depth 1 https://github.com/Implem/Implem.Pleasanter.git app-projects/pleasanter
+git -C app-projects/pleasanter fetch --depth 1 origin d54be4e20a404a2fea9a839b7649df2ff1c0f8c0
+git -C app-projects/pleasanter checkout --detach d54be4e20a404a2fea9a839b7649df2ff1c0f8c0
 ```
 
 2026-12-14 の調査対象は `d54be4e20a404a2fea9a839b7649df2ff1c0f8c0`（プロジェクト版 1.5.11.0）。
-上記コマンドは実行時点の main を取得する。過去の履歴は含まない。
+取得後はそのコミットを直接選択した状態になる。別の版へ更新するときは、後述の起動ホストとの接続箇所も再検証する。
 clone は独立した Git リポジトリで、lab 側ではこの配置先だけを ignore する。
-Pleasanter 自体は upstream の [AGPL-3.0](https://github.com/Implem/Implem.Pleasanter/blob/main/LICENSE) に従う。
+Pleasanter 自体は公式リポジトリの [AGPL-3.0](https://github.com/Implem/Implem.Pleasanter/blob/main/LICENSE) に従う。
 
 構成の入口は clone 先の `README.md`、`Implem.Pleasanter/Program.cs`、`Startup.cs`。
 .NET 10 と DB が必要で、通常のソースビルドは Node.js／npm でフロントエンドも生成する。
@@ -53,8 +62,12 @@ cd C:\dev\wslc-clr-lab\app-projects\pleasanter-lab
 
 # データを残して停止。次回の start で再利用する。
 .\scripts\db.ps1 stop
+```
 
-# データが不要になったときだけ実行。停止・削除をまとめて行う。
+`discard` は、評価データも含めて作り直すときだけ使う。通常の停止・再開には不要。
+
+```powershell
+# 専用コンテナ・DB データ・接続情報を削除する。
 .\scripts\db.ps1 discard
 # この後の start は、空の DB と新しい認証情報から作り直す。
 ```
@@ -80,7 +93,9 @@ cd C:\dev\wslc-clr-lab\app-projects\pleasanter-lab
 ## CodeDefiner で DB を初期化する
 
 lab の [初回準備](../../README.md#初回準備) で .NET SDK を用意してから、次を実行する。
-CodeDefiner は Web 本体と別のプロジェクトなので、この段階では Node.js／npm は使わない。
+CodeDefiner は、Pleasanter 公式が提供する DB 作成・更新用のコマンドラインツール。
+Web 本体と別のプロジェクトなので、この段階では Node.js／npm は使わない。
+lab のスクリプトが実験用 DB 接続や言語・時刻設定を渡し、公式ツール本体をビルドして実行する。
 
 ```powershell
 cd C:\dev\wslc-clr-lab\app-projects\pleasanter-lab
@@ -127,9 +142,12 @@ cd C:\dev\wslc-clr-lab\app-projects\pleasanter-lab
 .\scripts\app.ps1 run-web
 ```
 
-`build-web` は upstream の lockfile に対する `npm ci`、フロントエンドの生成、Windows x64 用の framework-dependent publish を行う。
+`build-web` は公式ソースの lockfile に対する `npm ci`、フロントエンドの生成、Windows x64 用の framework-dependent publish を行う。
 出力を `.local/app/web-build/` から実行用フォルダーへ配置し、設定済みの `App_Data/` は保持する。
 Node.js と npm cache も lab 内に置く。Web の実行中はビルド・DB 初期化を lock で拒否する。
+
+ブラウザー側の編集元は `../pleasanter/Implem.PleasanterFrontend/wwwroot/src/` の JS／TS・SCSS。
+生成した JS・CSS を `.local/app/Implem.Pleasanter/wwwroot/` から配信する。この配信先はビルド成果物で、編集元ではない。
 
 `run-web` は専用 DB を起動し、DB 接続情報を環境変数で渡して Kestrel を foreground で動かす。
 ブラウザーで **http://127.0.0.1:25180** を開く。接続は Windows の loopback に限定する。
@@ -163,11 +181,12 @@ cd C:\dev\wslc-clr-lab\app-projects\pleasanter-lab
 nREPL は loopback の空きポートで待ち受け、番号をこのフォルダーの `.nrepl-port` に書く。
 標準の `run-web` は REPL を組み込まない起動方法として残す。
 
-Calva からは [共通ガイド](../../docs/CALVA_CLR.md) に従い、`notebooks/recipes.clj` を開いて
-Joyride のランチャーから **Pleasanter (ClojureCLR + Web)** を選ぶ。親 `C:\dev` の設定変更は不要。
-手動起動済みなら二重起動せず、同ガイドの手動接続を使う。session 名は `pleasanter`。
+上記の手動起動後は、[共通ガイド](../../docs/CALVA_CLR.md) の手動接続を使う。
+サーバー未起動なら `notebooks/recipes.clj` を開き、Joyride のランチャーから **Pleasanter (ClojureCLR + Web)** を選ぶ起動経路もある。
+この専用設定での session 名は `pleasanter`。標準の Generic 接続では名前が異なる場合があるため、Calva の接続一覧で確認する。
+親 `C:\dev` の設定変更は不要。手動起動と Jack-in は重ねて実行しない。
 
-レシピでは `(status)`、`(authorization-service-type)`、`(user-count)` を評価できる。
+レシピの `pleasanter-lab.recipes` namespace で `(status)`、`(authorization-service-type)`、`(user-count)` を評価できる。
 `response-tag` に文字列を設定すると HTTP 応答へ `X-Pleasanter-Lab` ヘッダーを付ける。
 `before-request` の再評価は次のリクエストに反映される。`(reload!)` で保存済みレシピを読み直せる。
 これは同期ミドルウェアの実験用フックであり、既存メソッドすべての置換機能ではない。
@@ -181,9 +200,9 @@ Calva の接続解除だけでは停止しない。プロセス強制終了時�
 検査中は一時的にヘッダーフックを書き換え、最後に保存済みレシピへ戻すため、レシピ編集中には実行しない。
 `checks/repl.ps1 -StopHost` は、接続を保持した状態での終了とポートファイル削除も検査する。
 
-薄い C# ホストは upstream の `CreateHostBuilder` と通常の初期化を再利用する。
-MVC のアプリケーション名も upstream に合わせる。upstream 1.5.11.0 の private な
-`ClearRestartScheduledTime` を reflection で呼ぶため、upstream 更新時は起動処理の再確認が必要。
+薄い C# ホストは公式ソースの `CreateHostBuilder` と通常の初期化を再利用する。
+MVC のアプリケーション名も公式アプリに合わせる。1.5.11.0 の private な
+`ClearRestartScheduledTime` を reflection で呼ぶため、公式ソースを更新するときは起動処理の再確認が必要。
 生成物は `.local/app/repl-build/` から通常の実行フォルダーへ配置し、設定済み `App_Data/` と静的ファイルは保持する。
 独立 clone の追跡ソースは変更しない。
 
@@ -216,17 +235,16 @@ Joyride の選択メニューからの一連の Jack-in は未検証で、手動
 再検査は `checks/db.ps1`。**DB を全破棄する検査**のため、既定 DB 以外やユーザーテーブルがあれば拒否する。
 既存の評価データがあるときは日常操作の `start`／`stop` を使う。
 
-SDK の専用 session 構成も試し、PostgreSQL 16.16 の SQL と Windows 公開ポートの応答まで確認したが、
-終了処理で VM が残って VHD を解放できない事象が発生したため、日常手順には採用していない。
-この結果だけで SDK 一般の不具合とは断定しない。現象を分離した調査は別作業とする。
-個別の管理者操作と WSL サービス再起動では解放できなかったが、2026-12-15 の PC 再起動後に VM の消滅と VHD の解放を確認した。
-古い試験用 `C:\dev\wslc-clr-lab\.local\pleasanter-db\` は削除済み。現在の CLI DB・volume・接続情報は保持している。
-診断記録はローカルの `.local/sdk-investigation/` に残す。SDK 方式の終了処理自体は再検証していない。
+WSLc SDK の専用 session 方式も試したが、終了後に VM と VHD の保持が残ったため、日常手順には CLI 方式を採用した。
+2026-12-15 の PC 再起動後に解放を確認し、古い SDK 試験環境は削除済み。現在の CLI DB とデータは保持している。
+診断記録は `.local/sdk-investigation/` に残す。SDK 方式の終了処理は未再検証で、SDK 一般の不具合とは断定していない。
 
 ## 次の作業
 
 初回ログイン後に標準機能を観察し、API・MCP・サーバースクリプトなどの拡張点を確認する。
 REPL のレシピを使い、実際のアプリサービスに対する観察と、必要な拡張点の試行へ進む。
+
+## 参考
 
 - [WSLc SDK の概要](https://learn.microsoft.com/en-us/windows/wsl/wsl-container)
 - [CodeDefiner とは](https://pleasanter.org/ja/manual/FAQ/system-requirements-and-setup/faq-codedefiner-about/)

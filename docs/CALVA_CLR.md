@@ -1,9 +1,12 @@
-# Calva + ClojureCLR
+# Calva + ClojureCLR / ClojureScript
 
 `C:\dev` を横断 workspace として開いたまま、リポジトリ内の設定から専用 REPL を起動・接続するためのガイド。
-SDK と依存の準備は [lab の README](../README.md#初回準備)、Web アプリ固有の操作は [CLR Star Bridge の README](../app-projects/clr-star-bridge/README.md) を参照。
+共用 SDK・JDK の準備は [lab の README](../README.md#初回準備) を参照。
+アプリの起動・レシピ・DB は各アプリのガイドに置き、この文書では Calva 共通の操作を扱う。
 
 ## 接続先
+
+### ClojureCLR（.NET）
 
 | 用途 | Joyride で選ぶ設定 | session | project root |
 | --- | --- | --- | --- |
@@ -11,21 +14,37 @@ SDK と依存の準備は [lab の README](../README.md#初回準備)、Web ア�
 | Web 実験 | CLR Star Bridge (Razor + Datastar) | `clr-star` | `C:\dev\wslc-clr-lab\app-projects\clr-star-bridge` |
 | Pleasanter 観察・操作 | Pleasanter (ClojureCLR + Web) | `pleasanter` | `C:\dev\wslc-clr-lab\app-projects\pleasanter-lab` |
 
-session 名は Calva 上の識別名で、すべて ClojureCLR。Generic 接続の既定名は `clj`。
-Pleasanter の準備・レシピ・DB の扱いは [専用 README](../app-projects/pleasanter-lab/README.md#同一プロセスの-clojureclr-repl) を参照。
-AI からの評価でも、project root・namespace・session key を確認して対象を明示する。
+この表の session は .NET プロセスへ接続する。アプリ固有の手順は
+[CLR Star Bridge](../app-projects/clr-star-bridge/README.md) と
+[Pleasanter lab](../app-projects/pleasanter-lab/README.md#同一プロセスの-clojureclr-repl) を参照。
+
+### ClojureScript（ブラウザー）
+
+| Joyride で選ぶ設定 | session（JVM / ブラウザー） | project root |
+| --- | --- | --- |
+| ClojureScript browser (standalone) | `browser-clj` / `browser-cljs` | `C:\dev\wslc-clr-lab\browser-repl` |
+| Pleasanter browser (ClojureScript) | `pleasanter-browser-clj` / `pleasanter-browser-cljs` | `C:\dev\wslc-clr-lab\app-projects\pleasanter-lab\browser` |
+| React option lab (Helix + UIx) | `react-lab-clj` / `react-lab-cljs` | `C:\dev\wslc-clr-lab\app-projects\clj-react-hack` |
+| CLR Star Bridge browser (React island) | `clr-star-browser-clj` / `clr-star-browser-cljs` | `C:\dev\wslc-clr-lab\app-projects\clr-star-bridge\browser` |
+
+shadow-cljs は共用 JDK 上で動き、ブラウザーで評価するための接続を提供する。
+DOM・JavaScript を操作するときは **ブラウザー側の session** を選ぶ。JVM 側・ClojureCLR 側とは別の評価先。
+準備・ページの開き方は [共用 browser-repl](../browser-repl/README.md) と
+[Pleasanter browser](../app-projects/pleasanter-lab/browser/README.md) を参照。
+任意の React 実験は [単独実験](../app-projects/clj-react-hack/README.md) と
+[CLR Star Bridge browser](../app-projects/clr-star-bridge/browser/README.md) に準備・接続・レシピをまとめている。
+
+session 名は Calva 上の識別名。手動の Generic 接続では既定名 `clj` になる場合がある。
+人と AI は project root・namespace・session key を確認して対象を明示する。
+ブラウザーでは runtime 選択と、レシピの `status` が返す URL・page-id も確認する。
 
 ## 初回導入
-
-ブラウザー側の ClojureScript 接続は [共用 browser-repl](../browser-repl/README.md) と
-[Pleasanter の適用ガイド](../app-projects/pleasanter-lab/browser/README.md) を参照。
-shadow-cljs の JVM session とブラウザー session は、上表の ClojureCLR session とは別。
-同じ共通ランチャーから、リポジトリ内の browser 用接続設定を選べる。
 
 VS Code に Calva が必要。共通ランチャーは Joyride のユーザースクリプトとして一度だけ配置する。
 検証構成は Joyride 0.0.93 / Calva 2.0.614。VS Code CLI `code` が使える PowerShell で実行する。
 
 ```powershell
+code --install-extension betterthantomorrow.calva@2.0.614
 code --install-extension betterthantomorrow.joyride@0.0.93
 cd C:\dev\wslc-clr-lab
 .\scripts\install-joyride-launcher.ps1
@@ -37,11 +56,14 @@ cd C:\dev\wslc-clr-lab
 
 ## 普段の起動・接続
 
-1. 初回準備と、使うプロジェクトの locked restore を済ませる。
-2. 対象のソースファイルを開く。WSLc 操作用なら `notebooks/connection.clj`、Web 用なら `app-projects/clr-star-bridge/notebooks/recipes.clj`。
+1. 使う対象の初回準備を済ませる。.NET 側は各プロジェクトの locked restore、ブラウザー側は共用 browser-repl の bootstrap を使う。React を扱う場合は [React オプションの bootstrap](../browser-repl/extensions/react/README.md#準備) を使う。
+2. 対象のソースを開く。例：WSLc 操作は `notebooks/connection.clj`、単独ブラウザーは `browser-repl/notebooks/connection.cljs`。アプリ固有のレシピは各ガイドを参照。
 3. **Ctrl＋Shift＋P → Joyride: Run User Script → repository_repl.cljs** を実行する。
 4. 上の表から用途に合う設定を選ぶ。起動済みの同じ host へ接続する場合は、下の手動接続を使い、二重起動しない。
-5. 接続先の session を確認し、対象レシピのフォームを評価する。
+5. 接続先の session を確認する。ブラウザー側はコンパイル完了後に対象ページを開き、build `browser` と runtime を確認してから評価する。
+
+ブラウザー用の設定が起動するのは shadow-cljs。Pleasanter の Web は `-BrowserRepl` 付き手順、CLR Star Bridge の HTTP は `Web/StartWithBrowser` で別途起動する。具体的な順序は各適用ガイドに従う。
+アプリのガイドに従って手動起動済みの場合は、この Jack-in 手順を繰り返さず、次の手動接続を使う。
 
 [共通スクリプト](../scripts/joyride/repository_repl.cljs) は最も近い `.git` を探し、その repository の設定から絶対 project root を解決して Calva の `jackIn` に渡す。
 子の設定を VS Code が親 workspace 用として自動で読む仕組みではない。親 `C:\dev` の設定変更や、workspace の切替は不要。
@@ -61,12 +83,17 @@ cd C:\dev\wslc-clr-lab
 ポートは project root の `.nrepl-port` と起動メッセージに出る。Calva の
 **Connect to a Running REPL Server in the Project** から Generic を選び、表の project root と `127.0.0.1:ポート番号` を指定する。
 
+ブラウザー用は同コマンドで **shadow-cljs** を選び、ブラウザー用の project root を指定する。
+ポートはそのフォルダーの `.local/shadow-cache/nrepl.port` にあり、単独用は `29001`、Pleasanter 用は `29002`、React 単独実験は `29003`、CLR Star Bridge browser は `29004`。
+build `browser` を選び、対象ページの runtime へ接続する。ブラウザー用にも Generic を使う手順ではない。
+
 lab 単体を開く場合は、標準の **Calva: Start a Project REPL and Connect (aka Jack-In)** と専用設定も利用できる構成。
 この標準メニューからの起動操作は未確認。横断 workspace では上記の Joyride 入口を使う。
 
 ## 終了と端末の片付け
 
-Calva の接続解除だけでは host は終了しない。用途に合う終了フォームを評価する。
+Calva の接続解除だけでは host や shadow-cljs は終了しない。
+次のフォームは **ClojureCLR の該当 session** で評価する。
 
 | host | 終了フォーム |
 | --- | --- |
@@ -77,10 +104,25 @@ Calva の接続解除だけでは host は終了しない。用途に合う終�
 これらは専用 host の終了 API。待受・ポートファイル・host lock を片付け、接続中のクライアントも終了する。
 終了フォームへの応答より先に Calva が切断を表示する場合がある。強制終了時はポートファイルが残り得るため、その存在だけで起動中とは判断しない。
 
+ブラウザー用の shadow-cljs は watch を起動した shell の Ctrl+C、または lab ルートで次を実行して停止する。
+
+```powershell
+# 単独の共用 browser-repl
+.\browser-repl\scripts\repl.ps1 -Action stop
+# Pleasanter 用 browser-repl
+.\app-projects\pleasanter-lab\browser\start.ps1 stop
+# React 単独実験
+.\app-projects\clj-react-hack\start.ps1 stop
+# CLR Star Bridge の browser-repl
+.\app-projects\clr-star-bridge\browser\start.ps1 stop
+```
+
+ブラウザータブを閉じるだけでは shadow-cljs は停止しない。Web／ClojureCLR と、Pleasanter の DB の終了は、ブラウザー側と別に行う。
+
 | 表示・端末 | 扱い |
 | --- | --- |
 | Calva Output / Joyride Output | 表示用。閉じても REPL 本体は止まらず、次の出力で再表示される場合がある |
-| Calva Jack-in / host 起動用 PowerShell | 動作中に閉じると host に影響する。終了フォームで停止してから閉じる |
+| Calva Jack-in / host・watch 起動用 PowerShell | 動作中に閉じると実行プロセスに影響する。上記の方法で停止してから閉じる |
 | `.calva/repl.calva-repl` のタブ | REPL 画面。閉じることと host 終了は別 |
 
 同名の起動端末が複数ある場合は、終了済みのものだけ片付ける。
@@ -100,13 +142,14 @@ Calva の REPL 出力ファイルはウィンドウ内で共有され、最初�
 - WSLc 用 host：Joyride のメニューから起動・接続・評価・終了、CLR オブジェクトの保持、Linux 実行、例外後の評価継続を確認。
 - Web 用 host：手動起動と Calva API 経由の接続、`clr` との併存、MCP 評価を確認。Joyride の選択画面からの一連の Jack-in 操作は未確認。詳細はアプリの README に記載。
 - Pleasanter 用 host：手動起動、Calva API 経由の接続、`pleasanter` session の MCP 評価を確認。専用フォルダーへの出力ファイル配置も確認。Joyride の選択画面からの Jack-in は未確認。
-- 補完・定義ジャンプ・デバッガ・interrupt・複数クライアント間の状態分離は未検証。JVM 用 cider-nrepl と同等の機能は前提にしない。例外メッセージは取得できたが、MCP の詳細 stacktrace は空だった。
+- ブラウザー用：共用・Pleasanter・React 単独実験・CLR Star Bridge browser で手動起動と Calva API 経由の接続・評価を確認。アプリ用では ClojureCLR session との併存も確認。Joyride の選択画面からの Jack-in は未確認。検査内容は各適用ガイドに記載。
+- ClojureCLR の補完・定義ジャンプ・デバッガ・interrupt・複数クライアント間の状態分離は未検証。JVM 用 cider-nrepl と同等の機能は前提にしない。例外メッセージは取得できたが、MCP の詳細 stacktrace は空だった。
 
-使用する `clojure.tools.nrepl` は 0.1.0-alpha2。この版の host 名解決を避け、[dev/nrepl.clj](../dev/nrepl.clj) で IPv4 loopback へ明示的に bind している。
+ClojureCLR 側の `clojure.tools.nrepl` は 0.1.0-alpha2。この版の host 名解決を避け、[dev/nrepl.clj](../dev/nrepl.clj) で IPv4 loopback へ明示的に bind している。
 listener 停止後もクライアントの future が残るため、専用 host 側でプロセス終了まで完結させる。
 内部 API を使うアダプターなので、パッケージ更新時は再検証する。接続保持中の終了・再起動は [checks/nrepl-lifecycle.ps1](../checks/nrepl-lifecycle.ps1) で検査できる。
 
-AI の CLR 評価は Calva Backseat Driver MCP、エディター操作は Joyride MCP を使う。両者は別サーバーで、手動の Calva 利用に MCP は不要。
+AI の REPL 評価は Calva Backseat Driver MCP、エディター操作は Joyride MCP を使う。両者は別サーバーで、手動の Calva 利用に MCP は不要。
 
 ## 参考
 

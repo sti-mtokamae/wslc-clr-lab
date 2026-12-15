@@ -55,6 +55,30 @@
       "selectedPortBehaviour": "connect",
       "replSessionNames": { "primary": "pleasanter-browser-clj", "secondary": "pleasanter-browser-cljs" },
       "menuSelections": { "cljsLaunchBuilds": ["browser"], "cljsDefaultBuild": "browser" }
+    },
+    {
+      "name": "React option lab (Helix + UIx)",
+      "projectType": "shadow-cljs",
+      "projectRootPath": ["app-projects", "clj-react-hack"],
+      "customJackInCommandLine": "pwsh -NoProfile -File start.ps1",
+      "cljsType": "shadow-cljs",
+      "nReplPortFile": [".local", "shadow-cache", "nrepl.port"],
+      "fallbackPort": 29003,
+      "selectedPortBehaviour": "connect",
+      "replSessionNames": { "primary": "react-lab-clj", "secondary": "react-lab-cljs" },
+      "menuSelections": { "cljsLaunchBuilds": ["browser"], "cljsDefaultBuild": "browser" }
+    },
+    {
+      "name": "CLR Star Bridge browser (React island)",
+      "projectType": "shadow-cljs",
+      "projectRootPath": ["app-projects", "clr-star-bridge", "browser"],
+      "customJackInCommandLine": "pwsh -NoProfile -File start.ps1",
+      "cljsType": "shadow-cljs",
+      "nReplPortFile": [".local", "shadow-cache", "nrepl.port"],
+      "fallbackPort": 29004,
+      "selectedPortBehaviour": "connect",
+      "replSessionNames": { "primary": "clr-star-browser-clj", "secondary": "clr-star-browser-cljs" },
+      "menuSelections": { "cljsLaunchBuilds": ["browser"], "cljsDefaultBuild": "browser" }
     }
   ]
 }

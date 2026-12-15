@@ -30,9 +30,12 @@
     (with-open [client (HttpClient.)]
       (let [page (result (.GetStringAsync client (str url "/")))]
         (check "Razor page and literal Datastar actions"
-          (and (.Contains page "data-init=\"@get('/events')\"")
+          (and (.Contains page "data-init=\"@get('/events', {openWhenHidden: false})\"")
                (.Contains page "datastar@v1.0.3")
-               (.Contains page "id=\"react-root\""))))
+               (.Contains page "id=\"react-root\"")))
+        (check "default start excludes React and browser REPL scripts"
+          (and (not Web/BrowserReplEnabled)
+               (not (.Contains page "/__browser-repl/")))))
       (with-open [response-a (result (.GetAsync client (str url "/events") HttpCompletionOption/ResponseHeadersRead))
                   reader-a (StreamReader. (result (.ReadAsStreamAsync (.Content response-a))))
                   response-b (result (.GetAsync client (str url "/events") HttpCompletionOption/ResponseHeadersRead))

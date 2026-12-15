@@ -22,6 +22,7 @@ ClojureCLR のレシピ
 | [views/](views/) | .NET のエディターでも編集できる Razor テンプレート |
 | [notebooks/recipes.clj](notebooks/recipes.clj) | HTTP 処理、表示・通知の組み立て、対話用フォーム |
 | [checks/smoke.clj](checks/smoke.clj) | HTTP／SSE と動的な再定義の検査 |
+| [browser/](browser/README.md) | 任意の ClojureScript REPL と React アイランド。Datastar との所有範囲を検証 |
 
 ClojureCLR 1.12.6、RazorLight 2.3.1、Datastar .NET SDK 1.4.0 を使用。
 SSE の形式・ヘッダー・送信は SDK に任せる。Giraffe はこの最小実験には追加していない。
@@ -50,13 +51,14 @@ cd C:\dev\wslc-clr-lab\app-projects\clr-star-bridge
 ## Calva
 
 共通の Joyride ランチャーが未導入なら、[Calva ガイドの初回導入](../../docs/CALVA_CLR.md#初回導入) を行う。
+host が未起動の場合は次の手順で起動・接続する。前項の `start.ps1` を実行済みなら、下の Generic 接続へ進む。
 
 1. `C:\dev` を開いたまま、このアプリの `notebooks/recipes.clj` を開く。
 2. **Ctrl＋Shift＋P → Joyride: Run User Script → repository_repl.cljs** を実行する。
 3. **CLR Star Bridge (Razor + Datastar)** を選ぶ。専用 session 名は **`clr-star`**。
 
 接続設定は [lab 内の設定](../../.vscode/settings.json) にあり、親 `C:\dev` の設定変更は不要。
-手動で `start.ps1` を起動した場合は Calva の Generic 接続を使い、project root を
+上の手動起動と Joyride の Jack-in は重ねない。手動で `start.ps1` を起動した場合は Calva の Generic 接続を使い、project root を
 `C:\dev\wslc-clr-lab\app-projects\clr-star-bridge`、ポートをその配下の `.nrepl-port` に合わせる。
 既存の WSLc 操作用 `clr` とは別プロセス。AI から評価する場合も project root・session を確認し、
 namespace `clr-star-bridge.recipes` と session key を明示する。
@@ -96,6 +98,10 @@ Razor 内のリテラル `@` は `@@` と書く（Datastar の `@get`・`@post`�
 `Web` は現在の関数を固定せず Var を呼ぶため、`handle-request` の再定義も次のリクエストに反映する。
 通知データはチャネル経由で接続ごとの処理へ渡し、切断や host 停止で待ち受けを解除する。
 
+React アイランドも試す場合は、[browser ガイド](browser/README.md) に進む。
+共用 React オプションを使い、CLR REPL の外枠更新とブラウザー REPL のコンポーネント操作を組み合わせる。
+通常の `Web/Start` は React／browser-repl を読み込まない。
+
 ## 停止
 
 ```clojure
@@ -128,7 +134,10 @@ cd C:\dev\wslc-clr-lab\app-projects\clr-star-bridge
 Joyride の設定選択画面から新しい host を Jack-in する一連の UI 操作は未確認。
 同じ起動スクリプトの手動起動と、新しい project root を渡した Calva 接続は確認済み。
 
-外部の業務 API、認証、React の実際の mount、複数サーバーへの配信は未接続。
+2026-12-15、実ブラウザーで React の mount、SSE による外枠更新時の state／DOM 維持、島の削除時の effect 解放、再挿入時の state 初期化を確認した。
+操作と確認フォームは [browser ガイド](browser/README.md) に記載する。
+
+外部の業務 API、認証、複数サーバーへの配信は未接続。
 通知はメモリー内で、再送・永続化・低速クライアント向けの制御は未実装。
 Razor の再定義は新しいキャッシュキーでコンパイルするため、長い編集作業では host を起動し直して再開する。
 テンプレートは開発者が編集するコードとして扱う。

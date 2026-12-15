@@ -11,12 +11,16 @@
     button { margin-top: 1rem; padding: .65rem 1rem; cursor: pointer; }
   </style>
 </head>
-<body data-init="@@get('/events')">
+<body data-init="@@get('/events', {openWhenHidden: @(Model.BrowserRepl ? "true" : "false")})">
   <h1>CLR Star Bridge</h1>
   <p>ClojureCLR / Razor / Datastar</p>
   @Raw(Model.Notice)
   <button data-on:click="@@post('/notify-demo')">通知を送る</button>
   <p>REPL の notify! からも同じ領域を更新できます。</p>
-  <div id="react-root" data-ignore-morph><p>React の配置予定領域（この実験では未接続）</p></div>
+  @Raw(Model.Islands)
+  @if (Model.BrowserRepl) {
+    <script src="/__browser-repl/react-host.js"></script>
+    <script src="/__browser-repl/js/main.js"></script>
+  }
 </body>
 </html>

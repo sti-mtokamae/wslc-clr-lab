@@ -2,6 +2,8 @@
 param()
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
+$labRoot = Split-Path $root -Parent
+& (Join-Path $labRoot 'scripts/bootstrap-java.ps1')
 $version = '24.24.0'
 $hash = '97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc'
 $nodeRoot = Join-Path $root ".local/node-v$version-win-x64"
@@ -18,7 +20,6 @@ if (-not (Test-Path (Join-Path $nodeRoot '.bootstrap-complete'))) {
     Expand-Archive -LiteralPath $archive -DestinationPath (Join-Path $root '.local') -Force
     $hash | Set-Content (Join-Path $nodeRoot '.bootstrap-complete')
 }
-Get-Command java -ErrorAction Stop | Out-Null
 $savedPath = $env:PATH
 $savedCache = $env:npm_config_cache
 try {

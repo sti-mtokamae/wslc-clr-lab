@@ -6,6 +6,9 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
+$labRoot = Split-Path $root -Parent
+. (Join-Path $labRoot 'scripts/java-runtime.ps1')
+Get-LabJavaHome $labRoot | Out-Null
 $project = (Resolve-Path -LiteralPath $ProjectRoot).Path
 if (-not (Test-Path -LiteralPath (Join-Path $project 'shadow-cljs.edn'))) { throw 'Missing shadow-cljs.edn.' }
 $nodeRoot = Join-Path $root '.local/node-v24.24.0-win-x64'
@@ -22,7 +25,7 @@ try {
     try {
         $arguments = @($runner, $Action)
         if ($Action -ne 'stop') { $arguments += $Build }
-        & (Join-Path $nodeRoot 'node.exe') @arguments
+        Invoke-WithLabJava $labRoot { & (Join-Path $nodeRoot 'node.exe') @arguments }
         if ($LASTEXITCODE -ne 0) { throw "shadow-cljs $Action failed." }
     } finally { Pop-Location }
 } finally { $env:PATH = $savedPath }
