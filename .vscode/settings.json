@@ -21,6 +21,40 @@
       "selectedPortBehaviour": "connect",
       "cljsType": "none",
       "replSessionNames": { "primary": "clr-star" }
+    },
+    {
+      "name": "Pleasanter (ClojureCLR + Web)",
+      "projectType": "custom",
+      "projectRootPath": ["app-projects", "pleasanter-lab"],
+      "customJackInCommandLine": "pwsh -NoProfile -File scripts/start-repl.ps1",
+      "nReplPortFile": [".nrepl-port"],
+      "selectedPortBehaviour": "connect",
+      "cljsType": "none",
+      "replSessionNames": { "primary": "pleasanter" }
+    },
+    {
+      "name": "ClojureScript browser (standalone)",
+      "projectType": "shadow-cljs",
+      "projectRootPath": ["browser-repl"],
+      "customJackInCommandLine": "pwsh -NoProfile -File scripts/repl.ps1",
+      "cljsType": "shadow-cljs",
+      "nReplPortFile": [".local", "shadow-cache", "nrepl.port"],
+      "fallbackPort": 29001,
+      "selectedPortBehaviour": "connect",
+      "replSessionNames": { "primary": "browser-clj", "secondary": "browser-cljs" },
+      "menuSelections": { "cljsLaunchBuilds": ["browser"], "cljsDefaultBuild": "browser" }
+    },
+    {
+      "name": "Pleasanter browser (ClojureScript)",
+      "projectType": "shadow-cljs",
+      "projectRootPath": ["app-projects", "pleasanter-lab", "browser"],
+      "customJackInCommandLine": "pwsh -NoProfile -File start.ps1",
+      "cljsType": "shadow-cljs",
+      "nReplPortFile": [".local", "shadow-cache", "nrepl.port"],
+      "fallbackPort": 29002,
+      "selectedPortBehaviour": "connect",
+      "replSessionNames": { "primary": "pleasanter-browser-clj", "secondary": "pleasanter-browser-cljs" },
+      "menuSelections": { "cljsLaunchBuilds": ["browser"], "cljsDefaultBuild": "browser" }
     }
   ]
 }

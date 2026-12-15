@@ -1,0 +1,11 @@
+{:source-paths ["../../../browser-repl/src" "src" "notebooks"]
+ :dependencies [[cider/cider-nrepl "0.58.0"]]
+ :cache-root ".local/shadow-cache"
+ :nrepl {:host "127.0.0.1" :port 29002}
+ :http {:host "127.0.0.1" :port 29640}
+ :socket-repl false
+ :builds {:browser {:target :browser
+                    :output-dir ".local/public/js"
+                    :asset-path "/__browser-repl/js"
+                    :modules {:main {:entries [pleasanter-browser.core]}}
+                    :devtools {:devtools-url "http://127.0.0.1:29640"}}}}

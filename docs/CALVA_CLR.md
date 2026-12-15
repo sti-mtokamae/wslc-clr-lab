@@ -9,11 +9,18 @@ SDK と依存の準備は [lab の README](../README.md#初回準備)、Web ア�
 | --- | --- | --- | --- |
 | WSLc 操作 | ClojureCLR (.NET host, experimental) | `clr` | `C:\dev\wslc-clr-lab` |
 | Web 実験 | CLR Star Bridge (Razor + Datastar) | `clr-star` | `C:\dev\wslc-clr-lab\app-projects\clr-star-bridge` |
+| Pleasanter 観察・操作 | Pleasanter (ClojureCLR + Web) | `pleasanter` | `C:\dev\wslc-clr-lab\app-projects\pleasanter-lab` |
 
-session 名は Calva 上の識別名で、両方とも ClojureCLR。Generic 接続の既定名は `clj`。
+session 名は Calva 上の識別名で、すべて ClojureCLR。Generic 接続の既定名は `clj`。
+Pleasanter の準備・レシピ・DB の扱いは [専用 README](../app-projects/pleasanter-lab/README.md#同一プロセスの-clojureclr-repl) を参照。
 AI からの評価でも、project root・namespace・session key を確認して対象を明示する。
 
 ## 初回導入
+
+ブラウザー側の ClojureScript 接続は [共用 browser-repl](../browser-repl/README.md) と
+[Pleasanter の適用ガイド](../app-projects/pleasanter-lab/browser/README.md) を参照。
+shadow-cljs の JVM session とブラウザー session は、上表の ClojureCLR session とは別。
+同じ共通ランチャーから、リポジトリ内の browser 用接続設定を選べる。
 
 VS Code に Calva が必要。共通ランチャーは Joyride のユーザースクリプトとして一度だけ配置する。
 検証構成は Joyride 0.0.93 / Calva 2.0.614。VS Code CLI `code` が使える PowerShell で実行する。
@@ -65,6 +72,7 @@ Calva の接続解除だけでは host は終了しない。用途に合う終�
 | --- | --- |
 | WSLc 操作用 | Linux 操作が返った後に `(WslcClrLab.Lab/Stop)` |
 | Web 実験用 | `(ClrStarBridge.App/StopHost)` |
+| Pleasanter 用 | `(PleasanterLab.App/Stop)` |
 
 これらは専用 host の終了 API。待受・ポートファイル・host lock を片付け、接続中のクライアントも終了する。
 終了フォームへの応答より先に Calva が切断を表示する場合がある。強制終了時はポートファイルが残り得るため、その存在だけで起動中とは判断しない。
@@ -91,6 +99,7 @@ Calva の REPL 出力ファイルはウィンドウ内で共有され、最初�
 
 - WSLc 用 host：Joyride のメニューから起動・接続・評価・終了、CLR オブジェクトの保持、Linux 実行、例外後の評価継続を確認。
 - Web 用 host：手動起動と Calva API 経由の接続、`clr` との併存、MCP 評価を確認。Joyride の選択画面からの一連の Jack-in 操作は未確認。詳細はアプリの README に記載。
+- Pleasanter 用 host：手動起動、Calva API 経由の接続、`pleasanter` session の MCP 評価を確認。専用フォルダーへの出力ファイル配置も確認。Joyride の選択画面からの Jack-in は未確認。
 - 補完・定義ジャンプ・デバッガ・interrupt・複数クライアント間の状態分離は未検証。JVM 用 cider-nrepl と同等の機能は前提にしない。例外メッセージは取得できたが、MCP の詳細 stacktrace は空だった。
 
 使用する `clojure.tools.nrepl` は 0.1.0-alpha2。この版の host 名解決を避け、[dev/nrepl.clj](../dev/nrepl.clj) で IPv4 loopback へ明示的に bind している。

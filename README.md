@@ -9,7 +9,9 @@
 | --- | --- |
 | ルートの [WslcClrLab.csproj](WslcClrLab.csproj) | Windows の .NET から WSLc 公式 SDK を操作する host |
 | [notebooks/](notebooks/) | WSLc の前提確認・session・Linux 実行のレシピ |
+| [browser-repl/](browser-repl/README.md) | 共用の ClojureScript／shadow-cljs 基盤。既存ページの DOM・JavaScript を REPL から操作 |
 | [app-projects/clr-star-bridge/](app-projects/clr-star-bridge/README.md) | Razor・Datastar を使う Web 実験。固有の準備・起動・レシピ・検査はアプリの README に記載 |
+| [app-projects/pleasanter-lab/](app-projects/pleasanter-lab/README.md) | Pleasanter の調査・起動支援と同一プロセスの ClojureCLR REPL。専用ファイル・実行環境を集約 |
 | [docs/CALVA_CLR.md](docs/CALVA_CLR.md) | Calva／Joyride の導入、共有 REPL の操作と制約 |
 
 `app-projects/` は .NET／ClojureCLR アプリの置き場。各アプリに依存・ロックファイル・起動処理・README を置き、SDK と NuGet キャッシュを lab 内で共有する。
