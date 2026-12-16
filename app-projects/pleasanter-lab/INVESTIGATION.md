@@ -1,6 +1,6 @@
 # Pleasanter の業務作成を紐解く計画
 
-2026-12-16 作成・調査実施。DB の作成前基準、配布／実行中の定義、画面の候補・プレビューの照合まで完了。業務の作成はこれから。
+2026-12-16 作成・調査実施。問合せ管理サイトを一つ作成し、定義・保存された設定・生成画面を照合済み。問合せレコードの登録はこれから。
 環境の準備・起動・停止は [README](README.md)、ブラウザー REPL は [browser/README](browser/README.md) を参照する。
 
 ## 目的と調査の軸
@@ -55,15 +55,15 @@ DB 内の業務設定を起点に、公式ガイド・定義ファイル・ソ�
 
 ### 3. 業務を一つ作成
 
-- [ ] 試験用と分かる名称を付け、ブラウザーから一度作成する。
-- [ ] 操作時の送信先・アクション・テンプレート ID と、作成後のサイト ID を記録する。
-- [ ] 生成された一覧・入力項目・選択肢を確認し、定義と照合する。
+- [x] 試験用と分かる名称を付け、ブラウザーから一度作成する。
+- [x] 操作時の送信先・アクション・テンプレート ID と、作成後のサイト ID を記録する。
+- [x] 生成された一覧・入力項目・選択肢を確認し、定義と照合する。
 
 ### 4. 作成前後の DB とソースを対応付ける
 
-- [ ] 作成前後のサイト・共通項目・設定の差分を、取得した ID で絞って確認する。
-- [ ] DB に保存された `SiteSettings` とテンプレート定義の対応、初期値や追加された設定を調べる。
-- [ ] 選択 → Controller → 作成処理 → DB 保存 → 画面生成の経路をソースで追い、必要な値を CLR REPL で確認する。
+- [x] 作成前後のサイト・共通項目・設定の差分を、取得した ID で絞って確認する。
+- [x] DB に保存された `SiteSettings` とテンプレート定義の対応、初期値や追加された設定を調べる。
+- [x] 選択 → Controller → 作成処理 → DB 保存 → 画面生成の経路をソースで追い、必要な値を CLR REPL で確認する。
 
 REPL は既存の host・DI・DB 読取り・JavaScript 呼出しを入口にする。全メソッドの自動追跡は未整備なので、必要な観測点はこの段階で判断する。
 
@@ -85,8 +85,9 @@ REPL は既存の host・DI・DB 読取り・JavaScript 呼出しを入口にす
 Git に残すのは架空の例、調査手順、構造の説明、ソースの参照先、レシピ。
 実際の DB のスナップショットや通信記録は必要な範囲で `.local/investigation/` に置き、認証情報・接続文字列・個人情報を文書へ転記しない。
 
-次は **手順3の、試験用の問合せ管理を一つ作成**へ進む。
-最初の DB 基準は取得済みなので、業務作成前に既存の基準ファイルを上書きしない。
+次は **手順5の、作成済みサイトへ架空の問合せを1件登録**へ進む。
+サイト ID は今回の DB では `1`。作成を繰り返さず、現在の DB と画面で対象を確認して再利用する。
+初期状態とサイト作成後の DB 基準は取得済みなので、既存ファイルを上書きしない。
 
 ## 2026-12-16 の棚卸し結果
 
@@ -194,4 +195,68 @@ CLR session で [notebooks/investigation.clj](notebooks/investigation.clj) を�
 ```
 
 両レシピのロードと、ブラウザーページ再読込み後の候補取得・プレビュー再現を確認した。
-作成は、このレシピには含めていない。次は取得済みの DB 基準と照合しながら、試験用名称で一つ作る。
+作成処理は、このレシピには含めていない。以下のサイト作成は実画面の作成ボタンを一度だけ呼び出して行った。
+
+## 2026-12-16 のサイト作成・設定保存の照合
+
+名称 **REPL調査用_問合せ管理_20261216**、テンプレート `Template30` でサイトを作成した。
+作成前に `Sites = 0` と同名サイトの不存在を確認したうえで、実 DOM の `OpenSiteTitleDialog` をクリックし、タイトルを入力して `CreateByTemplate` を一度だけクリックした。
+ブラウザー REPL で記録した送信は **`POST /items/0/createbytemplate` の1回**。戻ったメニューに `/items/1/index` のリンクが現れた。
+
+| 保存先・状態 | 作成前 → 作成後 | 確認した意味 |
+| --- | --- | --- |
+| 物理テーブル | 99 → 99 | 今回の業務作成では、新しい物理テーブルは作られなかった |
+| `Sites` | 0 → 1 | `SiteId = 1`、`ParentId = 0`、`ReferenceType = Issues`。サイトの構成を保存 |
+| `Items` | 0 → 1 | `ReferenceId = SiteId = 1`、`ReferenceType = Sites`。サイト自体の共通索引 |
+| `Permissions` | 0 → 1 | `ReferenceId = 1`、作成者 `UserId = 1`、`PermissionType = 511` |
+| `Issues`／`Results` | 0 → 0 | 業務の入れ物だけを作成し、問合せレコードはまだない |
+
+`Sites.ReferenceType` はそのサイトが扱うデータ種別、今回の `Items.ReferenceType` は索引対象がサイトそのものであることを表す。
+ログ・セッションの件数にも増減があるが、起動・画面操作・通常の保守処理を含むため、業務作成だけの差分とは扱わない。
+作成後の記録は `.local/investigation/after-inquiry-site.json`。構造のテーブル名一覧にも作成前との差異はなかった。
+
+### テンプレートと保存済み設定
+
+`Sites.SiteSettings` に保存された JSON を、元のテンプレートと照合した。
+
+| 項目 | 配布テンプレート | 保存済み設定 |
+| --- | --- | --- |
+| 設定形式の版 | `1.011` | `1.017` |
+| データ種別 | `Issues` | `Issues` |
+| 一覧の列 | `GridColumns` 13項目 | 順序・内容が一致 |
+| 編集の列 | `EditorColumns` 15項目 | `EditorColumnHash.General` に移り、順序・内容が一致 |
+| 履歴の列 | 9項目 | 順序・内容が一致 |
+| リンクの列 | 8項目 | 順序・内容が一致 |
+| 項目名・選択肢 | 緊急度・問合せ種別・状況等 | `Columns` に保存され、入力画面にも反映 |
+
+保存時には標準ビューなどの設定も含まれている。初期化と保存用の整形を経ており、配布 JSON の単純コピーではない。
+ソースの経路は次のとおり。メソッド呼出しを自動トレースした結果ではなく、実際の要求・入出力とソースの呼出し関係を照合したもの。
+
+1. `ItemsController.CreateByTemplate` → `ItemModel.CreateByTemplate` → `SiteUtilities.CreateByTemplate`。
+2. `CreateByStandardTemplate` がテンプレートの `SiteSettingsTemplate` を `DeserializeSiteSettings` で読む。
+3. [SiteSettingsUtilities](../pleasanter/Implem.Pleasanter/Libraries/Settings/SiteSettingsUtilities.cs) が旧形式を migrate して `Init` する。
+4. [Version1_017](../pleasanter/Implem.Pleasanter/Libraries/Migrators/SiteSettings/Version1_017.cs) が旧 `EditorColumns` を新しい編集列の構造へ移す。[SiteSettings.Init](../pleasanter/Implem.Pleasanter/Libraries/Settings/SiteSettings.cs) が設定版を `1.017` にする。
+5. `SiteModel.Create` が `Items`・`Sites` を保存し、`SiteSettings.RecordingJson` を設定本文に使う。続いて作成者の権限を保存する。
+
+CLR レシピの `saved-site` は、アプリ自身の DB User 接続とパラメーター付き SELECT で指定サイトを読む。
+`saved-site 1` と `template-summary "Template30"` を比較し、一覧・編集列の一致を実 REPL の assertion で確認した。
+Npgsql の `Parameters` プロパティは派生型／基底型で曖昧になるため、このレシピでは ADO.NET の `DbCommand` 型を明示している。
+
+### 作成された画面
+
+一覧 `/items/1/index` では、タイトル／内容・コメント・緊急度・問合せ種別・状況・依頼者・対応者などの見出しを確認した。データ行は0件。
+そこから実際の「新規作成」リンク `/items/1/new` を開き、入力フォームの項目を確認した。レコード作成ボタンは押していない。
+緊急度は `100 = 高`・`200 = 中`・`300 = 低`、問合せ種別は問合せ・作業依頼・トラブル・その他。
+状況は `100 = 起票`・`150 = 受け付け`・`200 = 対応中`・`300 = 応答待ち`・`900 = 完了`・`910 = 保留` で、先頭に空欄の選択肢もある。
+ここまでの確認は DOM と既存 JavaScript によるもので、画面画像の目視検査はしていない。
+
+ブラウザーのレシピを更新した後や画面遷移後は、対象ページの runtime を確認して再ロードする。
+
+```clojure
+(require '[pleasanter-browser.investigation :as i] :reload)
+(i/site-screen 1)
+```
+
+`site-screen` は作成済みサイトの一覧／入力画面を読む。ユーザー選択肢の内容は取得しない。
+検査で緊急度・問合せ種別の一致を確認し、状況の値と表示名も読み取った。
+再開時は、この作成済みサイトを使って1件の入力・保存へ進む。起動中の Web・DB・両 REPL は、今回の作業開始時の稼働状態を維持している。

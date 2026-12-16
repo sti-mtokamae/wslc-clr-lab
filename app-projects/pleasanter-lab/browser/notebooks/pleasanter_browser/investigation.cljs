@@ -38,6 +38,24 @@
    :title (some-> (browser/element "#SiteTitle") .-value)
    :labels (mapv #(.-textContent %) (nodes "#CustomerTemplatesViewer label"))})
 
+(defn site-screen
+  "Read a created site's grid/form. Choice lists exclude user selectors."
+  [site-id]
+  (assert (.startsWith (:url (p/status))
+                       (str "http://127.0.0.1:25180/items/" site-id "/")) "Wrong site")
+  (let [options (fn [selector]
+                  (when-let [select (browser/element selector)]
+                    (mapv (fn [option] {:value (.-value option) :text (.-textContent option)})
+                          (array-seq (.-options select)))))]
+    {:page (p/status)
+     :grid-headers (mapv #(.-textContent %) (nodes "#Grid th"))
+     :labels (vec (remove #(or (= "" %) (.includes % "imagesmode"))
+                         (map #(.trim (.-textContent %)) (nodes "#MainForm label"))))
+     :choices {:urgency (options "#Issues_ClassA")
+               :type (options "#Issues_ClassB")
+               :product (options "#Issues_ClassC")
+               :status (options "#Issues_Status")}}))
+
 (comment
   ;; Read status first and replace this example with the current page-id.
   ;; Opening/previewing sends requests, but does not create a site.
@@ -46,4 +64,7 @@
   ;; Evaluate separately after the response arrives.
   (count (:entries (template-menu)))
   (preview-inquiry! "<page-id>")
-  (inquiry-preview))
+  (inquiry-preview)
+  ;; After opening the created site's index or new form, require this namespace
+  ;; again if navigation reloaded the page, then use its actual site ID.
+  (site-screen 1))
