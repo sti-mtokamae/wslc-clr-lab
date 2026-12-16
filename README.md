@@ -1,9 +1,14 @@
 # WSLc / .NET / ClojureCLR / ClojureScript lab
 
-.NET 側を ClojureCLR、ブラウザー側を ClojureScript から扱い、開発者と AI が同じ REPL を使って既存の機能を観察・組合せる実験環境。
-サーバーとブラウザーは別のプロセス・別の REPL session で、それぞれの値や処理を操作する。
+AI 駆動開発の一環として、開発者と AI が同じ REPL を使い、ソフトウェアを探索・理解・操作するための道具立てを試す lab。
+ソース・ドキュメントを手掛かりに、実行中のオブジェクト・DB・ブラウザーを観察し、操作して仮説を確かめる。
+確認した知識と操作をレシピに残し、再調査や既存機能の組合せ・拡張に使う。
+
+.NET 側は ClojureCLR、ブラウザー側は ClojureScript から扱う。それぞれ別のプロセス・REPL session で、値や処理を操作する。
 .NET 側の依存管理は `.csproj` + NuGet + MSBuild。ブラウザー側は shadow-cljs と npm を使う。
 C# は型や非同期処理などの接続を補い、再評価する操作は Clojure のレシピへ残す。
+Windows ホスト上に SDK・ツールをフォルダー配置し、Linux やコンテナが必要な用途には WSLc を使う。
+各アプリで得た操作や知見を、共用基盤とアプリ固有のレシピに分けて再利用する。
 
 ## 構成
 
@@ -12,12 +17,13 @@ C# は型や非同期処理などの接続を補い、再評価する操作は C
 | ルートの [WslcClrLab.csproj](WslcClrLab.csproj) | Windows の .NET から WSLc 公式 SDK を操作する host |
 | [notebooks/](notebooks/) | WSLc の前提確認・session・Linux 実行のレシピ |
 | [browser-repl/](browser-repl/README.md) | 共用の ClojureScript／shadow-cljs 基盤。既存ページの DOM・JavaScript を REPL から操作 |
-| [app-projects/clr-star-bridge/](app-projects/clr-star-bridge/README.md) | Razor・Datastar を使う Web 実験。固有の準備・起動・レシピ・検査はアプリの README に記載 |
+| [app-projects/clr-star-bridge/](app-projects/clr-star-bridge/README.md) | Razor・Datastar の表示・通知処理を REPL から探索・組合せる Web 実験 |
 | [app-projects/clj-react-hack/](app-projects/clj-react-hack/README.md) | 共用 React オプションの単独実験。Provider 共有・Helix／UIx を確認 |
-| [app-projects/pleasanter-lab/](app-projects/pleasanter-lab/README.md) | Pleasanter の調査・起動支援と同一プロセスの ClojureCLR REPL。専用ファイル・実行環境を集約 |
+| [app-projects/pleasanter-lab/](app-projects/pleasanter-lab/README.md) | 既存 .NET アプリの探索への適用例。Pleasanter のサーバー・DB・画面を REPL から照合 |
 | [docs/CALVA_CLR.md](docs/CALVA_CLR.md) | Calva／Joyride の導入、共有 REPL の操作と制約 |
 
-`app-projects/` は .NET／ClojureCLR アプリと、その連携を試すブラウザー実験の置き場。各アプリに依存・設定・起動処理・README を置き、.NET SDK と NuGet キャッシュを lab 内で共有する。
+`app-projects/` は探索の適用先と、処理や部品を REPL から組み替える実験の置き場。.NET／ClojureCLR アプリとブラウザー実験を含む。
+各適用先に依存・設定・起動処理・README を置き、.NET SDK と NuGet キャッシュを lab 内で共有する。
 ルートの host はアプリ配下の C# をビルド対象に含めない。
 別リポジトリを clone する場合は、配置先だけ `.gitignore` で除外し、clone 元と再作成手順を残す。
 
@@ -30,10 +36,18 @@ C# は型や非同期処理などの接続を補い、再評価する操作は C
 | 目的 | 辿るガイド |
 | --- | --- |
 | 既存の .NET アプリを観察・操作する | [Pleasanter lab](app-projects/pleasanter-lab/README.md) → [Pleasanter browser](app-projects/pleasanter-lab/browser/README.md) |
+| Pleasanter の調査結果と再確認レシピを読む | [業務作成・保存・表示の調査](app-projects/pleasanter-lab/INVESTIGATION.md) |
 | Razor／Datastar で Web を組み立てる | [CLR Star Bridge](app-projects/clr-star-bridge/README.md) |
 | React を REPL から扱う | [共用 React オプション](browser-repl/extensions/react/README.md) → [単独実験](app-projects/clj-react-hack/README.md) |
 | Datastar と React のアイランドを組み合わせる | [CLR Star Bridge](app-projects/clr-star-bridge/README.md) → [React アイランド](app-projects/clr-star-bridge/browser/README.md) |
 | WSLc SDK から Linux を操作する | この下の「ルートの WSLc 操作用 host」→ [notebooks/connection.clj](notebooks/connection.clj)・[session.clj](notebooks/session.clj) |
+
+### 現在地
+
+Pleasanter を題材に、ソフトウェア探索の一巡を確認した。同一プロセスの ClojureCLR とブラウザーの ClojureScript から、定義・DB・画面を照合し、業務作成から問合せの登録・更新・履歴保存まで確認した。
+結果と再確認手順は上の調査文書・レシピに残してあり、必要なときに再開できる。
+Pleasanter の初期調査は一区切り。次の基盤実験は、[画面・iframeを移っても探索を続け、操作前後の観察結果を関連付けて残す足場の整備](browser-repl/README.md#次の実験)。同ガイドに約1週間の実装・検証順を置く。
+新しい探索対象・アプリの題材は未決定。既存アプリの観察と Razor／Datastar・React の組合せは、この道具立てを確かめる適用例として置く。
 
 ## 初回準備
 

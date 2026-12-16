@@ -6,6 +6,7 @@
 `$p` は Pleasanter 独自の JavaScript オブジェクト `window.$p` で、既存の画面処理や通信関数をまとめている。
 C# の [BrowserReplStartupFilter.cs](BrowserReplStartupFilter.cs) が HTTP 応答時に script を追加し、生成 JS を配信する。
 追加する JS は専用の生成フォルダーに置く。公式 clone のソースや `App_Data` の設定へ script を書き足す方式ではない。
+業務画面の調査結果と、テンプレートのプレビュー・既存サイト・問合せを読むレシピは [業務作成・保存・表示の調査](../INVESTIGATION.md) を参照する。
 
 ## 起動
 

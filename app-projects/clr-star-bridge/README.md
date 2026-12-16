@@ -1,6 +1,7 @@
 # CLR Star Bridge
 
 .NET／ClojureCLR の REPL から表示と処理を組み替える、ローカルの Web 実験。
+ソフトウェア探索の道具立てを使い、開発者と AI が既存ライブラリーの動作を確かめ、表示・通知処理をレシピで組合せる適用例。
 ASP.NET Core・Razor・Datastar の既存機能を使い、C# は型・非同期処理・ライブラリー間の接続を補う。
 このアプリは lab と同じ Git で管理する独立した `.csproj`。WSLc SDK は参照せず、Windows ホスト上で動く。
 
