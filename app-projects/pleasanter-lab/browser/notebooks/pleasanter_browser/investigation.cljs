@@ -71,17 +71,45 @@
                         (nodes "#FieldSetHistories tbody tr"))}))
 
 (comment
-  ;; Read status first and replace this example with the current page-id.
-  ;; Opening/previewing sends requests, but does not create a site.
+  ;; シナリオA：テンプレートのプレビュー（作成・保存はしない）。
+  ;; ブラウザーで http://127.0.0.1:25180/ を開いてから始める。
+  ;; Load these recipes in the pleasanter-browser-cljs REPL.
+  (require 'pleasanter-browser.investigation :reload-all)
+  ;; 1. トップ画面で接続先を確認し、ページIDを保持する。
+  ;; ページ遷移・再読み込み後は require とこの定義を再評価する。
   (p/status)
-  (open-menu! "<page-id>")
-  ;; Evaluate separately after the response arrives.
+  (def page-id (:page-id (p/status)))
+  page-id
+
+  ;; 2. 新規作成メニューを開く。応答で画面が表示されてから次を評価する。
+  ;; メニュー表示・プレビューはリクエストを送るが、サイトは作成しない。
+  (open-menu! page-id)
   (count (:entries (template-menu)))
-  (preview-inquiry! "<page-id>")
-  (inquiry-preview)
-  ;; After opening the created site's index or new form, require this namespace
-  ;; again if navigation reloaded the page, then use its actual site ID.
+  (preview-inquiry! page-id)
+  (inquiry-preview))
+
+(comment
+  ;; シナリオB：既存サイトの一覧画面を読む。Aとは別に実行できる。
+  ;; comment全体ではなく、中の各フォーム末尾でCtrl+Enterして順に評価する。
+  ;; まず一覧画面へ移動する（ブラウザーで同じURLを直接開いてもよい）。
+  (.assign js/location "http://127.0.0.1:25180/items/1/index")
+  ;; 画面の読み込みとブラウザーREPLの再接続を待ってから、以下を個別に評価する。
+  ;; 1はこのDBの調査用サイトID。新しいサイトを作成する必要はない。
+  (require 'pleasanter-browser.investigation :reload-all)
+  (p/status)
   (site-screen 1)
-  ;; The record's ID (2) differs from the site's ID (1).
-  ;; Open the history tab first if history rows are needed.
-  (record-screen 2))
+  ;; ここでサイトの一覧を確認できる。
+  )
+
+(comment
+  ;; シナリオC：既存問合せの編集画面を読む。A・Bとは別に実行できる。
+  ;; 中の各フォームを個別に評価する。編集・保存は不要。
+  (.assign js/location "http://127.0.0.1:25180/items/2/edit")
+  ;; 画面の読み込みとブラウザーREPLの再接続を待ってから、以下を評価する。
+  ;; 問合せID（2）とサイトID（1）は別。
+  (require 'pleasanter-browser.investigation :reload-all)
+  (p/status)
+  ;; 履歴も読む場合は、画面の変更履歴タブを開いてから評価する。
+  (record-screen 2)
+  ;; Add any additional REPL commands for investigation here.
+  )

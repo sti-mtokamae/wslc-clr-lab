@@ -76,6 +76,10 @@
 
 (comment
   ;; Load this file in the CLR REPL; definitions only, no DB writes.
+  (load-file
+    (System.IO.Path/Combine
+      PleasanterLab.App/ProjectRoot
+      "notebooks/investigation.clj"))
   (template-counts)
   (template-summary "Template30")
   ;; Use the actual site ID created through the UI; it is local to this DB.
@@ -85,4 +89,6 @@
     {:grid-matches? (= (:grid-columns template) (:grid-columns saved))
      :editor-matches? (= (:editor-columns template) (:editor-columns saved))})
   ;; These IDs belong to the local experiment; confirm before reusing elsewhere.
-  (saved-inquiry 1 2))
+  (saved-inquiry 1 2)
+  ;; Check the saved inquiry for correctness
+  )

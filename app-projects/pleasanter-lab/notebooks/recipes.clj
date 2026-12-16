@@ -40,6 +40,12 @@
   (load-file (Path/Combine App/ProjectRoot "notebooks" "recipes.clj")))
 
 (comment
+  ;; Load these recipes in the CLR REPL.
+  (load-file
+    (System.IO.Path/Combine
+      PleasanterLab.App/ProjectRoot
+      "notebooks/recipes.clj"))
+
   ;; Same-process host and live DI instances. Do not print connection strings.
   (status)
   (authorization-service-type)

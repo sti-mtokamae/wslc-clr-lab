@@ -1,25 +1,124 @@
-# Pleasanter の業務作成を紐解く計画
+# Pleasanter の業務作成・保存・表示の調査
 
-2026-12-16 作成・調査実施。業務の作成 → 問合せ1件の登録 → 一覧表示 → 状況変更と旧版の履歴保存まで、公式ガイド・ソース・REPL・DB・画面を照合済み。
-環境の準備・起動・停止は [README](README.md)、ブラウザー REPL は [browser/README](browser/README.md) を参照する。
+2026-12-16、問合せ管理を題材に、公式ガイド・ソース・CLR／ブラウザー REPL・DB・画面を照合した。
+初期定義の棚卸しから、サイト作成、問合せ1件の登録、状況変更と旧版の履歴保存まで、当初の6段階の調査は完了している。
 
-## 目的と調査の軸
+## 到達点と基準データ
 
-まず Pleasanter の標準機能を使い、一つの業務がどう構成されているかを理解する。
-DB 内の業務設定を起点に、公式ガイド・定義ファイル・ソース・実行中の REPL・実画面を照合する。
+業務テンプレートはアプリがファイルから読み込む定義であり、業務作成時にサイト設定として DB へ保存される。
+今回の業務作成では物理テーブルは増えず、既存テーブルの汎用列を設定に応じた項目名で表示していた。
+画面の変更履歴は、最新レコードと履歴テーブルの旧版を合わせて表示する。
 
-追う関係は「配布された定義 → 初期化／業務作成 → DB の設定とデータ → 画面への反映」。
-初期構築時に読み込んだファイルについて、メモリーへ読むもの、DB 構造の作成に使うもの、レコードとして保存するものを確認する。
-ファイルを読み込んだという理由だけで、全内容が DB に投入済みとは判断しない。
+| 対象 | 調査で作成・確認した値 |
+| --- | --- |
+| テンプレート | `Template30`（問合せ管理）。「＋」→新規作成→「顧客・サービス」で選択 |
+| サイト | ID `1`、`REPL調査用_問合せ管理_20261216`、種別 `Issues` |
+| 問合せ | ID `2`、サイトID `1`、`REPL調査_配送予定日の確認（架空）` |
+| 最新版 | `Ver = 2`、`Status = 200`（対応中） |
+| 旧版 | `Ver = 1`、`Status = 100`（起票）が履歴テーブルに1件 |
 
-最初の到達点は、一つの業務について、作成された設定と、1件の登録データの保存・表示を説明し、REPL のレシピで再確認できること。
+サイトIDは業務の入れ物、問合せIDはその中の1件を識別する。これらの値はこの実験DBのものなので、別のDBでは実際のIDを使う。
+PC再起動後にも基準データの保持を確認した。再確認のために作成・更新を繰り返す必要はない。
 
-## 現時点で確認できた手掛かり
+## 再確認の入口
 
-以下はファイル・ソースを読んで確認した内容。現在の DB の実態との照合はこれから行う。
+初回準備・Web／DB／CLR REPL の操作は [README](README.md)、ブラウザー watch と Calva の接続は [browser/README](browser/README.md) を参照する。
+準備済みなら、labルート `C:\dev\wslc-clr-lab` で以下を別々の PowerShell から実行する。
+
+```powershell
+.\app-projects\pleasanter-lab\browser\start.ps1
+# 上の Build completed を待ち、別の PowerShell で実行する。
+.\app-projects\pleasanter-lab\scripts\app.ps1 run-repl -BrowserRepl
+```
+
+Web の `Now listening on` と nREPL 起動完了を待ち、Calva の `pleasanter`（CLR）と `pleasanter-browser-cljs`（ブラウザー）へ接続する。
+CLR のポートは更新された `.nrepl-port` を使う。古いファイルが残っているだけでは起動中とは判断できない。
+以下のレシピで基準データを読み、値が異なる場合は現在の保存内容を確認する。
+
+### CLR：定義・保存済みデータの読取り
+
+CLR session で [notebooks/investigation.clj](notebooks/investigation.clj) をロードしてから評価する。
+コメントブロック先頭にもロード用フォームがある。ファイルのロードだけでは DB の更新や業務作成を行わない。
+
+```clojure
+(load-file (System.IO.Path/Combine PleasanterLab.App/ProjectRoot "notebooks/investigation.clj"))
+(pleasanter-lab.investigation/template-counts)
+(pleasanter-lab.investigation/template-summary "Template30")
+(pleasanter-lab.investigation/saved-site 1)
+(pleasanter-lab.investigation/saved-inquiry 1 2)
+```
+
+`saved-site`・`saved-inquiry` は保存処理ではなく、保存済みデータを SELECT で読む関数。
+レシピの比較フォームで、テンプレートとサイト1の一覧・編集列が順序も含めて一致することを確認できる。
+
+### ブラウザー：画面の読取り
+
+ブラウザー session では [browser/notebooks/pleasanter_browser/investigation.cljs](browser/notebooks/pleasanter_browser/investigation.cljs) を使う。
+接続先は `pleasanter-browser-cljs`。レシピは以下の独立した3つのコメントブロックに分けた。
+**`(comment ...)` 全体の評価では中身は実行されない。各フォームの末尾で Ctrl+Enter して個別に評価する。**
+特に画面遷移後は、ページの読み込みとブラウザー REPL の再接続を待ってから次のフォームへ進む。
+
+#### A：テンプレートのプレビュー
+
+ブラウザーで `http://127.0.0.1:25180/` を開いてから、レシピのシナリオAを実行する。
+以下はレシピと同じ名前空間で評価する例。
+
+```clojure
+(require 'pleasanter-browser.investigation :reload-all)
+(p/status)
+(def page-id (:page-id (p/status)))
+(open-menu! page-id)
+;; メニューが表示されてから、以下を個別に評価する。
+(count (:entries (template-menu)))
+(preview-inquiry! page-id)
+(inquiry-preview)
+```
+
+page-id のコピー・貼付けは不要。ページ再読込み・遷移後は値が変わるため、トップへ戻ってAをやり直す場合も require と def を再評価する。
+期待する結果は候補202件、選択ID `Template30`、仮タイトル `問合せ管理`。プレビュー内容の照合結果は後述する。
+
+#### B：既存サイトの一覧を読む
+
+```clojure
+(.assign js/location "http://127.0.0.1:25180/items/1/index")
+;; 読み込み・再接続を待ってから、以下を個別に評価する。
+(require 'pleasanter-browser.investigation :reload-all)
+(p/status)
+(site-screen 1)
+```
+
+URL `/items/1/index` と、一覧の見出し・フィルターのラベルが返ることを確認済み。
+`site-screen` は読取りであり、表示やデータを変更しない。先頭の空の見出しは選択チェックボックスの列に対応する。
+一覧では編集フォーム用の `#Issues_ClassA` 等が存在しないため、`:choices` の値はすべて `nil`。選択肢が未設定という意味ではない。
+
+#### C：既存問合せの編集画面を読む
+
+```clojure
+(.assign js/location "http://127.0.0.1:25180/items/2/edit")
+;; 読み込み・再接続を待ってから、以下を個別に評価する。
+(require 'pleasanter-browser.investigation :reload-all)
+(p/status)
+(record-screen 2)
+```
+
+タイトル `REPL調査_配送予定日の確認（架空）`、状況 `"200"`、緊急度 `"200"`、問合せ種別 `問合せ`、商品・サービス `商品・サービス1` を取得できることを確認した。
+「新バージョンとして保存」は未チェック（`:save-new-version? false`）。編集・保存は行っていない。
+`record-screen` の再実行では `:history-rows []` だった。DOMから行を取得できていない状態なので、DBに履歴がないとは判断しない。
+履歴も再確認する場合は、画面の「変更履歴の一覧」タブを開き、`record-screen` を再評価する。以前の履歴表示と DB の照合結果は後述する。
+
+画面と REPL の URL が食い違う場合は別タブを操作している可能性がある。Calva の **Select Shadow CLJS Runtime** で対象タブの runtime を選ぶ。
+対象タブと `(p/status)` の URL を照合する。`nil` だけでは読込み・接続の成功と判断せず、続く読取り結果を確認する。
+
+画面遷移後は調査用関数も失われるため、`:reload-all` で依存先を含めて読み直す。
+`:reload` の後も `site-screen` が未定義で `Cannot read properties of undefined (reading 'call')` になる状態を確認し、`:reload-all` で復元できた。
+これらのレシピには作成・保存処理を含めていない。以下は、初回調査で実際に作成・更新した際の結果。
+
+## 対象ソースと参照先
+
+調査対象のソースと、定義の読込み・DB初期化・サイト作成の入口を以下に示す。
 対象は README に記載した公式ソースのコミット `d54be4e20a404a2fea9a839b7649df2ff1c0f8c0`。
 
-| 段階 | 手掛かり |
+| 段階 | 参照先・対応する処理 |
 | --- | --- |
 | 実験環境の準備 | [scripts/app.ps1](scripts/app.ps1) の `init-db` が公式 `App_Data` を実行先へコピーし、CodeDefiner の `_rds` を呼ぶ |
 | 定義の読込み | [DefinitionAccessor の Initializer](../pleasanter/Implem.DefinitionAccessor/Initializer.cs) がパラメーター・定義を読む。`SetDefinitions` にテンプレート定義の読込みがある |
@@ -30,70 +129,14 @@ DB 内の業務設定を起点に、公式ガイド・定義ファイル・ソ�
 | 定義の適用 | [SiteUtilities](../pleasanter/Implem.Pleasanter/Models/Sites/SiteUtilities.cs) の `CreateByStandardTemplate` が設定を読み、`SiteModel.Create` を呼ぶ |
 | 設定の保存 | [SiteModel](../pleasanter/Implem.Pleasanter/Models/Sites/SiteModel.cs) が `SiteSettings.RecordingJson` を保存する。列の定義は [Sites_SiteSettings.json](../pleasanter/Implem.Pleasanter/App_Data/Definitions/Definition_Column/Sites_SiteSettings.json) |
 
-最初の候補は **問合せ管理（Template30）**。
+最初の題材は **問合せ管理（Template30）**。
 [名前・分類の定義](../pleasanter/Implem.Pleasanter/App_Data/Definitions/Definition_Template/Template30.json) と
 [画面・項目の定義](../pleasanter/Implem.Pleasanter/App_Data/Definitions/Definition_Template/Template30_SiteSettingsTemplate.json) がある。
 設定には `ReferenceType: Issues`、緊急度・依頼者・対応者・問合せ種別、状況の選択肢、一覧・入力・履歴の項目が含まれる。
-画面にこの候補が表示されるかは、実際のメニューで照合する。
+実際のメニューでの表示と定義の対応も確認した（後述）。
 
-## 進める順序
+## 業務作成前のDBと定義
 
-### 1. DB と定義の棚卸し
-
-- [x] 起動前の DB・Web・REPL の状態と、ソース／実行先の版を記録する。
-- [x] DB を起動し、テーブル構造・件数を読み取りで調べる。`Sites`・`Items`・`Issues`・`Results`・`Tenants`・`Users` を入口にする。
-- [x] `Sites` の識別子・タイトル・種別・親子関係と `SiteSettings` の構造を調べ、既存の業務や設定の有無を確認する。
-- [x] 配布元の `App_Data`、実行先のコピー、実行時の定義、DB の保存内容を照合する。
-
-ここで「初期からあるもの」と「これから作るもの」の基準を作る。初期化の再実行や DB の破棄は棚卸しに使わない。
-
-### 2. メニューと公式ガイドの照合
-
-- [x] 左側のメニューから新規作成の選択肢を確認し、分類・名称・プレビューを読む。
-- [x] 公式ガイドの [テーブル作成](https://www.pleasanter.org/ja/manual/users-guide/hands-on/basics/basic-operations-table/) と対応を確認する。ガイドとローカル版の差も記録する。
-- [x] 問合せ管理を候補として、画面の選択値と `Template30` の対応をブラウザー REPL で確認する。
-
-### 3. 業務を一つ作成
-
-- [x] 試験用と分かる名称を付け、ブラウザーから一度作成する。
-- [x] 操作時の送信先・アクション・テンプレート ID と、作成後のサイト ID を記録する。
-- [x] 生成された一覧・入力項目・選択肢を確認し、定義と照合する。
-
-### 4. 作成前後の DB とソースを対応付ける
-
-- [x] 作成前後のサイト・共通項目・設定の差分を、取得した ID で絞って確認する。
-- [x] DB に保存された `SiteSettings` とテンプレート定義の対応、初期値や追加された設定を調べる。
-- [x] 選択 → Controller → 作成処理 → DB 保存 → 画面生成の経路をソースで追い、必要な値を CLR REPL で確認する。
-
-REPL は既存の host・DI・DB 読取り・JavaScript 呼出しを入口にする。全メソッドの自動追跡は未整備なので、必要な観測点はこの段階で判断する。
-
-### 5. 1件登録して保存・表示を追う
-
-- [x] 架空の問合せを1件登録し、一覧へ戻って表示を確認する。
-- [x] サイト ID とレコード ID を手掛かりに保存先を確認し、画面上の項目名と保存項目の対応を調べる。
-- [x] 状況を一度変更し、一覧・編集画面・DB・履歴の変化を確認する。
-
-### 6. 発見を再現できる形に残す
-
-- [x] この文書のチェック欄と確認結果を更新する。
-- [x] 読取り中心の再確認フォームを `notebooks/`、ブラウザー側のフォームを `browser/notebooks/` に残す。
-- [x] 公式仕様・ソースの処理・DB の項目・画面の対応と、未解決の疑問を記録する。
-- [x] 開始時の稼働状態に応じて Web・REPL・DB を停止または維持する。今回は起動中の状態と試験データを保持する。
-
-## 記録の扱いと次の着手点
-
-Git に残すのは架空の例、調査手順、構造の説明、ソースの参照先、レシピ。
-実際の DB のスナップショットや通信記録は必要な範囲で `.local/investigation/` に置き、認証情報・接続文字列・個人情報を文書へ転記しない。
-
-最初の6段階は一巡した。再開時は、作成済みの **サイト ID `1`・問合せ ID `2`** を読み取りで再確認する。
-最新の問合せは `Ver = 2`・`Status = 200`（対応中）、旧版は `Ver = 1`・`Status = 100`（起票）。
-作成を繰り返さず、この基準データを使って次の機能調査・拡張の題材を決める。
-初期状態、サイト作成後、レコード作成前・版更新後の DB 基準は取得済みなので上書きしない。
-
-## 2026-12-16 の棚卸し結果
-
-開始時の実験 DB は `exited`、専用 volume は存在。今回は DB だけを起動し、終了時に停止へ戻した。
-この棚卸しでは Web／REPL は起動せず、業務・レコードの作成や初期化の再実行も行っていない。
 公式 clone は上記コミット、実行先 DLL の ProductVersion も `1.5.11.0+d54be4e20a404a2fea9a839b7649df2ff1c0f8c0` で一致。
 
 DB は PostgreSQL 16.15、`Implem.Pleasanter` スキーマの物理テーブルは99個。
@@ -109,7 +152,7 @@ DB は PostgreSQL 16.15、`Implem.Pleasanter` スキーマの物理テーブル�
 | `SysLogs` | 65 | システムログ。内容そのものは今回調べていない |
 
 `Sites`・`Items`・`Issues`・`Results`・`Extensions` はすべて0件。
-作成済み業務や `Sites.SiteSettings` の実例は、現在の DB には存在しなかった。
+この作成前の時点では、業務や `Sites.SiteSettings` の実例は存在しなかった。
 `Sites.SiteSettings` は `text`、`Sites.SiteId`・`ParentId` と `Issues/Results.SiteId` は `bigint`。
 `Issues/Results` には汎用の `ClassA`（character varying）・`DescriptionA`（text）等が既にあり、業務作成前に物理的な格納先が用意されている。
 
@@ -126,26 +169,18 @@ JSON は双方809ファイルで、欠落・差異は0。設定本文用 JSON �
 ### 再取得する
 
 このフォルダーを作業場所として実行する。スクリプトは必要なら DB を起動し、開始前に停止していた場合は終了時に停止へ戻す。
-同名のスナップショットには上書きしない。作成後の取得では `-Name after-business` など別名を使う。
+同名のスナップショットには上書きしない。`-Name` には未使用の名前を指定する。
 
 ```powershell
 cd C:\dev\wslc-clr-lab\app-projects\pleasanter-lab
-.\scripts\inventory-db.ps1 -Name before-business
+.\scripts\inventory-db.ps1 -Name observation-01
 ```
 
 [inventory-db.ps1](scripts/inventory-db.ps1) と [db-inventory.sql](notebooks/db-inventory.sql) が構造・主要件数・サイト設定・全テーブルの件数を取得する。
 構造／サイト設定と全件数は別々の読取り専用トランザクションなので、厳密な前後比較では Web を停止して取得する。
-今回の基準は `.local/investigation/baseline-before-business.json`。実データを含み得るため Git 対象外。
+結果は `.local/investigation/` に保存され、Git 対象外。調査の結論はこの文書へ記録する。
 
-## 2026-12-16 の実行時定義・メニューの照合
-
-browser watch と `scripts/app.ps1 run-repl -BrowserRepl` で起動した。
-Calva で CLR の `pleasanter` とブラウザーの `pleasanter-browser-cljs` の両 session へ接続・評価できた。
-Web と CLR REPL は同じプロセスで、HTTP は `http://127.0.0.1:25180/`。
-既存 Edge プロファイルの認証済みページを利用し、認証情報は読み出していない。
-
-ブラウザー操作ツールは内部 Node runtime が見つからず起動できなかったため、今回はブラウザー REPL から DOM と既存 JavaScript 関数を操作した。
-画面画像の目視検査は行っていない。
+## テンプレートとメニューの対応
 
 | 照合点 | 実行時・実ページで確認した結果 |
 | --- | --- |
@@ -160,45 +195,17 @@ Web と CLR REPL は同じプロセスで、HTTP は `http://127.0.0.1:25180/`�
 | CLR の設定本文 | `ReferenceType: Issues`、一覧13項目・編集15項目。これは設定内の列数で、DOM のラベル数との一致を判定条件にはしていない |
 | 作成前の DB | 観察後も `Sites`・`Items`・`Issues`・`Results` は0件。作成要求は送信していない |
 
-公式の「テーブル作成」は、新規作成 → ひな形選択 → 作成 → タイトル入力という手順で、現在の画面にも対応するコントロールがある。
+公式の [テーブル作成ガイド](https://www.pleasanter.org/ja/manual/users-guide/hands-on/basics/basic-operations-table/) は、新規作成 → ひな形選択 → 作成 → タイトル入力という手順で、調査対象の画面にも対応するコントロールがある。
 ガイドの例は標準の期限付き／記録テーブル。この調査では業務用の標準テンプレート `Template30` を選んだ。
 [カスタムアプリのガイド](https://www.pleasanter.org/ja/manual/users-guide/site/site-custom-apps-new/) は複数サイト等の取込みを扱う別の経路なので、今回の単一テンプレートの経路と区別する。
-作成ダイアログ以降は、次の段階で実際に照合する。
+作成後の保存内容は次節に示す。
 
 ソース上の対応は `ItemsController.Templates` → `SiteUtilities.Templates` → `TemplateTabsContainer`。
 ここで `context.Language` に合う定義を抽出するため、今回の日本語候補数は CLR の日本語定義数と一致した。
 プレビューは `ItemsController.PreviewTemplate` → `SiteUtilities.PreviewTemplate` → `IssueUtilities.PreviewTemplate`。
 `Template30` の設定をメモリー上で初期化し、画面のプレビューを生成する。
 
-### 保存したレシピで再確認する
-
-CLR session で [notebooks/investigation.clj](notebooks/investigation.clj) をロードしてから評価する。
-ファイルのロードだけでは DB の更新や業務作成を行わない。
-
-```clojure
-(load-file (System.IO.Path/Combine PleasanterLab.App/ProjectRoot "notebooks/investigation.clj"))
-(pleasanter-lab.investigation/template-counts)
-(pleasanter-lab.investigation/template-summary "Template30")
-```
-
-ブラウザー session では [browser/notebooks/pleasanter_browser/investigation.cljs](browser/notebooks/pleasanter_browser/investigation.cljs) を使う。
-ページ再読込みで page-id は変わる。下の例の値は、その都度取得した値へ置き換える。
-通信の完了を待ち、各フォームを別々に評価する。
-
-```clojure
-(require '[pleasanter-browser.core :as p]
-         '[pleasanter-browser.investigation :as i])
-(p/status)
-(i/open-menu! "<現在の page-id>")
-(count (:entries (i/template-menu)))
-(i/preview-inquiry! "<現在の page-id>")
-(i/inquiry-preview)
-```
-
-両レシピのロードと、ブラウザーページ再読込み後の候補取得・プレビュー再現を確認した。
-作成処理は、このレシピには含めていない。以下のサイト作成は実画面の作成ボタンを一度だけ呼び出して行った。
-
-## 2026-12-16 のサイト作成・設定保存の照合
+## サイト作成と設定保存
 
 名称 **REPL調査用_問合せ管理_20261216**、テンプレート `Template30` でサイトを作成した。
 作成前に `Sites = 0` と同名サイトの不存在を確認したうえで、実 DOM の `OpenSiteTitleDialog` をクリックし、タイトルを入力して `CreateByTemplate` を一度だけクリックした。
@@ -214,7 +221,7 @@ CLR session で [notebooks/investigation.clj](notebooks/investigation.clj) を�
 
 `Sites.ReferenceType` はそのサイトが扱うデータ種別、今回の `Items.ReferenceType` は索引対象がサイトそのものであることを表す。
 ログ・セッションの件数にも増減があるが、起動・画面操作・通常の保守処理を含むため、業務作成だけの差分とは扱わない。
-作成後の記録は `.local/investigation/after-inquiry-site.json`。構造のテーブル名一覧にも作成前との差異はなかった。
+構造のテーブル名一覧にも作成前との差異はなかった。
 
 ### テンプレートと保存済み設定
 
@@ -245,24 +252,14 @@ Npgsql の `Parameters` プロパティは派生型／基底型で曖昧にな�
 
 ### 作成された画面
 
-一覧 `/items/1/index` では、タイトル／内容・コメント・緊急度・問合せ種別・状況・依頼者・対応者などの見出しを確認した。データ行は0件。
+一覧 `/items/1/index` では、タイトル／内容・コメント・緊急度・問合せ種別・状況・依頼者・対応者などの見出しを確認した。サイト作成直後のデータ行は0件だった。
 そこから実際の「新規作成」リンク `/items/1/new` を開き、入力フォームの項目を確認した。レコード作成ボタンは押していない。
 緊急度は `100 = 高`・`200 = 中`・`300 = 低`、問合せ種別は問合せ・作業依頼・トラブル・その他。
 状況は `100 = 起票`・`150 = 受け付け`・`200 = 対応中`・`300 = 応答待ち`・`900 = 完了`・`910 = 保留` で、先頭に空欄の選択肢もある。
-ここまでの確認は DOM と既存 JavaScript によるもので、画面画像の目視検査はしていない。
+入力画面の観察には `site-screen` を使った。ユーザー選択肢の内容は取得しない。
+一覧画面の再確認は前述のシナリオBを使う。続くレコード登録・更新の結果は次節に示す。
 
-ブラウザーのレシピを更新した後や画面遷移後は、対象ページの runtime を確認して再ロードする。
-
-```clojure
-(require '[pleasanter-browser.investigation :as i] :reload)
-(i/site-screen 1)
-```
-
-`site-screen` は作成済みサイトの一覧／入力画面を読む。ユーザー選択肢の内容は取得しない。
-検査で緊急度・問合せ種別の一致を確認し、状況の値と表示名も読み取った。
-この段階では入力画面まで確認し、続くレコード登録・更新の結果は次の節に記録する。
-
-## 2026-12-16 の問合せ登録・状況変更・履歴の照合
+## 問合せ登録・状況変更・履歴
 
 サイト ID `1` へ、**REPL調査_配送予定日の確認（架空）** を1件登録した。作成された `IssueId` は `2`。
 UI の実コントロールと既存の `$p.set` で入力し、フォーム検証の成功後に `CreateCommand` を一度だけクリックした。
@@ -314,25 +311,17 @@ CLR レシピからアプリの DB User 接続で最新・履歴を読み、こ�
 更新では [Versions.VerUp](../pleasanter/Implem.Pleasanter/Libraries/Models/Versions.cs) が版を上げるか判断し、`IssueModel.UpdateStatements` が旧行を履歴へコピーして `Ver++` を行う。
 ソースの呼出し関係を、実要求・フォーム値・保存結果に照らして確認した。全メソッドの実行トレースを取得したわけではない。
 
-CLR の [調査レシピ](notebooks/investigation.clj) をロードし、次で現在と履歴を読み取れる。
+保存済みデータは前述の CLR レシピ、編集画面はシナリオCで再確認できる。
 
-```clojure
-(pleasanter-lab.investigation/saved-inquiry 1 2)
-```
+## 確認範囲と次の課題
 
-ブラウザー側は `/items/2/edit` で次を評価する。履歴行を読む場合は先に「変更履歴の一覧」タブを開く。
+テンプレート選択、サイト作成、問合せ登録、状況変更・履歴保存までを確認し、PC再起動後も保存内容と画面表示を再確認した。
+ソースの対応は要求・入出力と呼出し関係の照合であり、全メソッドの自動トレースではない。
 
-```clojure
-(require '[pleasanter-browser.investigation :as i] :reload)
-(i/record-screen 2)
-```
+ブラウザーREPLには画面遷移後の再接続待ちと再ロードが必要。調査用名前空間の自動読込みと、対象タブの選択を分かりやすくする余地がある。
+A〜Cは個別に確認しているが、最新の通し操作ではAの最終読取りとCの履歴行取得までは再確認していない。
+日時変換、チェックなしの版更新、自動で版を上げる設定は未検証。
 
-画面遷移で runtime・page-id が変わる。Calva MCP は `clojure_list_sessions` の一覧で対象を確認し、必要に応じて `targetRuntimeId` を明示する。
-途中でブラウザーの接続が切れたため編集画面を開き直したが、保存要求の再送はしていない。
-ブラウザーを開く起動元の shell session を保持して更新と履歴表示を確認したが、その後の一覧遷移でも再接続待ちが必要だった。
-接続が消える根本原因は断定しておらず、遷移後の接続待ちと runtime 再選択には改善の余地がある。
-再接続の待機で繰り返したのは読取り評価だけで、作成・更新要求はそれぞれ一度だけ送信した。
-
-ローカル記録は `.local/investigation/before-first-inquiry.json`、`first-inquiry-created.json`、`after-first-inquiry-update.json`、`first-inquiry-count-diff.json`。
-これらの実データを含み得るファイルは Git 対象外。文書には今回作った架空の例と検証結果だけを残す。
-Web・DB・両 REPL は今回の開始時と同じ起動状態を維持し、試験データを次回の再確認用に保持している。
+次の業務機能を調べる際は、基準データを使って題材を決める。通常の再開にはDB初期化や破棄は不要。
+DBスナップショット・通信記録・個人環境の接続補助は `.local/` 内の参考資料とし、再開手順の前提にしない。
+作成・更新要求の一時ファイルを再実行せず、Git管理のスクリプトとレシピを使う。

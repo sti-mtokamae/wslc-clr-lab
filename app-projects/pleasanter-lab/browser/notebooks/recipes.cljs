@@ -3,6 +3,9 @@
             [pleasanter-browser.core :as pleasanter]))
 
 (comment
+  ;; Load these recipes in the pleasanter-browser-cljs REPL.
+  (require 'pleasanter-browser.recipes :reload-all)
+
   ;; Confirm URL and page-id before operating on a runtime.
   (pleasanter/status)
   (pleasanter/p-functions)
