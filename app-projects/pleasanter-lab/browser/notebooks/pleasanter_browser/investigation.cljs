@@ -56,6 +56,20 @@
                :product (options "#Issues_ClassC")
                :status (options "#Issues_Status")}}))
 
+(defn record-screen
+  "Read one inquiry's edit form and history rows. Does not submit changes."
+  [issue-id]
+  (assert (.startsWith (:url (p/status))
+                       (str "http://127.0.0.1:25180/items/" issue-id "/edit")) "Wrong record")
+  (let [value (fn [selector] (some-> (browser/element selector) .-value))]
+    {:page (p/status) :title (value "#Issues_Title") :status (value "#Issues_Status")
+     :urgency (value "#Issues_ClassA") :type (value "#Issues_ClassB")
+     :product (value "#Issues_ClassC")
+     :save-new-version? (some-> (browser/element "#VerUp") .-checked)
+     :history-rows (mapv (fn [row]
+                          (mapv #(.trim (.-textContent %)) (array-seq (.querySelectorAll row "td"))))
+                        (nodes "#FieldSetHistories tbody tr"))}))
+
 (comment
   ;; Read status first and replace this example with the current page-id.
   ;; Opening/previewing sends requests, but does not create a site.
@@ -67,4 +81,7 @@
   (inquiry-preview)
   ;; After opening the created site's index or new form, require this namespace
   ;; again if navigation reloaded the page, then use its actual site ID.
-  (site-screen 1))
+  (site-screen 1)
+  ;; The record's ID (2) differs from the site's ID (1).
+  ;; Open the history tab first if history rows are needed.
+  (record-screen 2))

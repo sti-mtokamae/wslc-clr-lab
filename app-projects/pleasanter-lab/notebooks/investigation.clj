@@ -45,6 +45,35 @@
                                           :when label]
                                       [(str (.GetValue column "ColumnName")) (str label)]))}))))))
 
+(defn- inquiry-rows [connection table site-id issue-id]
+  (let [table-name (case table :latest "Issues" :history "Issues_history")]
+    (with-open [command (.CreateCommand ^NpgsqlConnection connection)]
+      (set! (.CommandText command)
+        (str "SELECT \"IssueId\", \"Ver\", \"Title\", \"Body\", \"DescriptionA\", \"ClassA\", \"ClassB\", \"ClassC\", \"Status\" FROM \"Implem.Pleasanter\".\""
+             table-name "\" WHERE \"SiteId\"=@site_id AND \"IssueId\"=@issue_id ORDER BY \"Ver\""))
+      (doseq [[name value] [["site_id" site-id] ["issue_id" issue-id]]]
+        (let [parameter (.CreateParameter ^DbCommand command)]
+          (set! (.ParameterName parameter) name)
+          (set! (.Value parameter) (long value))
+          (.Add (.Parameters ^DbCommand command) parameter)))
+      (with-open [reader (.ExecuteReader command)]
+        (loop [rows []]
+          (if (.Read reader)
+            (let [text (fn [n] (when-not (.IsDBNull reader n) (.GetString reader n)))]
+              (recur (conj rows {:id (.GetInt64 reader 0) :version (.GetInt32 reader 1)
+                                :title (text 2) :body (text 3) :answer (text 4)
+                                :urgency (text 5) :type (text 6) :product (text 7)
+                                :status (.GetInt32 reader 8)})))
+            rows))))))
+
+(defn saved-inquiry
+  "Read one inquiry and its version history; no writes or connection-string output."
+  [site-id issue-id]
+  (with-open [connection (NpgsqlConnection. (.UserConnectionString Parameters/Rds))]
+    (.Open connection)
+    {:latest (first (inquiry-rows connection :latest site-id issue-id))
+     :history (inquiry-rows connection :history site-id issue-id)}))
+
 (comment
   ;; Load this file in the CLR REPL; definitions only, no DB writes.
   (template-counts)
@@ -54,4 +83,6 @@
   (let [template (template-summary "Template30")
         saved (saved-site 1)]
     {:grid-matches? (= (:grid-columns template) (:grid-columns saved))
-     :editor-matches? (= (:editor-columns template) (:editor-columns saved))}))
+     :editor-matches? (= (:editor-columns template) (:editor-columns saved))})
+  ;; These IDs belong to the local experiment; confirm before reusing elsewhere.
+  (saved-inquiry 1 2))
