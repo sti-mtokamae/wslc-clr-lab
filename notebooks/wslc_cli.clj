@@ -58,14 +58,54 @@
   []
   (with-json (run! (command ["list" "--all" "--no-trunc" "--format" "json"])) true))
 
-(defn read-container!
-  "Inspect one container. Raw stdout/data may include environment values."
-  [container-name]
+(defn- validate-container-name [container-name]
   (when (or (not (string? container-name))
             (System.String/IsNullOrWhiteSpace container-name)
             (.StartsWith container-name "-"))
-    (throw (ex-info "Specify a container name or ID" {})))
+    (throw (ex-info "Specify a container name or ID" {}))))
+
+(defn read-container!
+  "Inspect one container. Raw stdout/data may include environment values."
+  [container-name]
+  (validate-container-name container-name)
   (with-json (run! (command ["inspect" "--type" "container" container-name])) false))
+
+(defn exec-plan
+  "Describe a single command in a container; does not inspect, start or execute."
+  [container-name argv]
+  (validate-container-name container-name)
+  (when-not (and (vector? argv) (seq argv) (every? string? argv)
+                 (not (System.String/IsNullOrWhiteSpace (first argv)))
+                 (not (.StartsWith ^System.String (first argv) "-")))
+    (throw (ex-info "Specify a nonempty command vector of strings" {})))
+  {:container container-name :argv argv :timeout-ms 30000})
+
+(defn exec!
+  "Inspect at execution time, then exec by container ID only when running.
+  Does not start a container or retry. A skipped exec has no exit code."
+  [{:keys [container argv timeout-ms] :as plan}]
+  (exec-plan container argv)
+  (when-not (and (integer? timeout-ms) (pos? timeout-ms) (<= timeout-ms 2147483647))
+    (throw (ex-info "Specify a positive timeout-ms within Int32 range" {})))
+  (let [inspection (read-container! container)
+        item (first (:data inspection))
+        id (get item "Id")
+        running? (get-in item ["State" "Running"])
+        context {:id id :name (get item "Name")
+                 :state (get-in item ["State" "Status"]) :running? running?}
+        precheck (select-keys inspection
+                   [:command :ok? :exit-code :timed-out? :stderr :parse-error])
+        skipped {:plan plan :container context :precheck precheck
+                 :ok? false :executed? false :exit-code nil
+                 :stdout "" :stderr "" :timed-out? false}]
+    (cond
+      (not (:ok? inspection)) (assoc skipped :reason :inspection-failed)
+      (or (not (string? id)) (str/blank? id) (not (boolean? running?)))
+      (assoc skipped :reason :invalid-inspection)
+      (not running?) (assoc skipped :reason :container-not-running)
+      :else
+      (assoc (run! (assoc (command (into ["exec" id] argv)) :timeout-ms timeout-ms))
+             :plan plan :container context :precheck precheck :executed? true))))
 
 (comment
   ;; CLR session `clr`, project root C:\dev\wslc-clr-lab.
@@ -91,4 +131,22 @@
   ;; Avoid printing the entire inspection (Config.Env may contain credentials).
   (select-keys (first (:data inspected)) ["Id" "Name" "Image" "State"])
   ;; End of inspection example.
+  )
+
+(comment
+  ;; 単発exec。上の対象指定で設定したtargetを使う。対象を変えるなら一覧で確認する。
+  ;; 停止中でも自動起動しない。定義の読込みと計画作成だけでは実行しない。
+  (load-file "notebooks/wslc_cli.clj")
+  (def execution (exec-plan target ["uname" "-s"]))
+  execution
+
+  ;; 実行時に状態を取り直す。稼働中ならコマンドを1回だけ実行する。
+  (def executed (exec! execution))
+  (select-keys executed [:ok? :executed? :reason :exit-code :timed-out?])
+  (:container executed)
+  (:precheck executed)
+  (:stdout executed)
+  (:stderr executed)
+  ;; 対象が停止中なら :executed? false / :reason :container-not-running。
+  ;; :exit-code nil は未実行。precheckのexit-codeはinspect自体の終了コード。
   )

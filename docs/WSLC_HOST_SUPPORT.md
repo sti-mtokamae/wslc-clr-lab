@@ -7,14 +7,16 @@
 
 2026-12-17、最初の範囲として既存 `wslc.exe` の一覧・inspectをWindowsのClojureCLRから読む入口を追加した。
 CLIを実行するユーザーのsessionを使い、SDKの専用sessionは作成しない。
-他リポジトリの既存スクリプトは置換せず、コンテナ起動・停止・内部コマンドの実行は次の範囲とする。
+状態確認付きの単発execも追加し、既存の共有Calva接続から検査済み。利用者も停止中の見送りと稼働中の単発実行を個別に確認した。
+他リポジトリの既存スクリプトは置換せず、コンテナ起動・停止は行わない。
 
 | 配置 | 責務 |
 | --- | --- |
 | [HostProcess.cs](../HostProcess.cs) | シェルを介さないWindowsプロセス実行。引数配列、終了コード、stdout／stderr、タイムアウト、所要時間 |
-| [notebooks/wslc_cli.clj](../notebooks/wslc_cli.clj) | 実行計画・結果をClojureの値に変換し、WSLcのJSONを読む。対話用のフォームもここに置く |
+| [notebooks/wslc_cli.clj](../notebooks/wslc_cli.clj) | 実行計画・結果をClojureの値に変換し、WSLcのJSON読取りと状態確認付きexecを行う。対話用フォームもここに置く |
 | [checks/host-process.ps1](../checks/host-process.ps1) | 引数・出力・失敗・タイムアウトの検査。WSLcの資源を使わない |
 | [checks/wslc-cli.clj](../checks/wslc-cli.clj) | 実際のCLI sessionで一覧とinspectを照合する読取り検査 |
+| [checks/wslc-exec.clj](../checks/wslc-exec.clj) | 対象を引数で明示して行う、停止中・対象不明の見送りと稼働中のexec検査 |
 
 ## Calvaで試す
 
@@ -64,6 +66,40 @@ inspectの全出力には環境変数等が含まれるため、表示・記録�
 CLIの非ゼロ終了・タイムアウトは `:ok? false` の結果として返す。JSONとして読めない場合も生の出力を残し、`:parse-error` を返す。
 実行ファイルが存在しない場合・引数の不備・プロセス操作自体の失敗は.NETの例外となる。
 
+## 状態を確認して単発execする
+
+上の一覧・対象指定で設定した `target` を使い、レシピ末尾の別のコメントブロックへ進む。
+既存の `clr` sessionへファイルを再ロードすれば使える。C#の再ビルド・REPL再起動は不要。
+
+```clojure
+(load-file "notebooks/wslc_cli.clj")
+(def execution (exec-plan target ["uname" "-s"]))
+execution
+(def executed (exec! execution))
+(select-keys executed [:ok? :executed? :reason :exit-code :timed-out?])
+(:container executed)
+(:precheck executed)
+(:stdout executed)
+(:stderr executed)
+```
+
+`exec-plan` は対象名・Linuxコマンドの引数配列・タイムアウトを持つ計画。作成だけではinspectもexecもしない。
+`exec!` は実行時に対象をinspectし、稼働中なら名前ではなく確認したIDを使ってexecする。
+別の対象への切替え・自動起動・再試行はしない。TTY・対話入力を使わず、Linuxのシェルも暗黙には介さない。
+シェル構文が必要なら、`["/bin/sh" "-c" "..."]` のように明示する。
+
+| 結果 | 意味 |
+| --- | --- |
+| `:executed? false`、`:reason :container-not-running` | 停止中なのでexecしなかった。対象は起動しない |
+| `:executed? false`、`:reason :inspection-failed` | inspectが失敗した。詳細は `:precheck` にある |
+| `:executed? false`、`:reason :invalid-inspection` | ID・稼働状態が判別できず、execを見送った |
+| `:executed? true` | execのCLI呼出しを行った。成功判定は `:ok?`・`:exit-code`・出力で確認する |
+
+未実行の `:exit-code` は `nil`。`:precheck` の終了コードはinspect、exec結果の終了コードはコマンド実行の結果を表す。
+`:executed? true` でも、CLI自体の失敗ならLinuxプロセスの開始は保証しない。
+inspectとexecの間にコンテナが停止した場合はCLIの失敗を返す。状態確認を排他ロックや実行完了の保証とは扱わない。
+`:timeout-ms` はexec呼出しに適用し、事前のinspectには読取り関数の既定30秒を使う。
+
 ## 検査と対照
 
 ```powershell
@@ -93,6 +129,24 @@ APIの結果を空の一覧や成功結果で代替せず、CLIの失敗を先�
 
 一覧・状態取得の最初の機能確認は一区切り。日常向けの結果表示や起動・停止の運用判断は、今回の完了条件には含めていない。
 
+### 単発execの追加確認
+
+AIが既存Calvaの `clr` session・namespace・保持値を確認してから追加関数をロードし、以下を検査した。
+利用者の `target`・計画・読取り結果のVarは保持したまま。対象名はGit管理外の実行要求だけへ指定した。
+
+- 停止中は `:container-not-running` で見送り、execの終了コードを返さない。
+- 対象不明は `:inspection-failed` で見送り、inspectの失敗情報を保持する。
+- 稼働中のLinuxで `uname -s` を実行し、`Linux` と正常終了を取得する。
+- 空白・シェル記号を含む引数をそのまま渡し、stdout・stderrと意図した終了コード7を取得する。
+- execにはinspectしたIDを使う。コンテナの起動・停止やDB操作は行わない。
+
+利用者も同じCalva接続で、停止中はinspect成功後にexecを見送ること、稼働中は `uname -s` が終了コード0・出力 `Linux` で完了することを確認した。
+コンテナの稼働状態と、そこで実行した単発コマンドの終了状態は別であり、コマンド終了後も結果をREPLの値として保持できる。
+
+再検査する場合は `checks/wslc-exec.clj` をロードし、`wslc-clr-lab.wslc-exec-check/check!` に
+稼働中・停止中の対象名を順に明示する。稼働中の対象には `uname` と `/bin/sh` が必要。
+ファイルのロードだけでは検査は始まらない。
+
 ## 境界と次の範囲
 
 - CLIのsessionはWindowsユーザーに依存する。別ユーザーのサンドボックスでは、通常ユーザーの既存sessionを参照できない場合がある。
@@ -100,6 +154,6 @@ APIの結果を空の一覧や成功結果で代替せず、CLIの失敗を先�
 - 現在は同期呼出しで、対話中のキャンセル・ログの逐次配信・出力量の制限は未実装。
 - 対象コンテナの自動起動・作り直し、SDKへの管理移行は行わない。
 
-次は停止中・稼働中の扱いを明示した単発exec、その後に待機・ログ・キャンセルへ進む。
+単発execの最初の機能確認は一区切り。次の候補は必要な待機・ログ・キャンセル。
 利用側の既存スクリプトと小さな単位で対照してから、共通処理の呼出しへ置き換える。
 ブラウザー探索の計画は [browser-replの次の実験](../browser-repl/README.md#次の実験) で管理する。
