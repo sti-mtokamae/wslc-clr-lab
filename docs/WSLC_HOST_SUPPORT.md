@@ -3,6 +3,24 @@
 別リポジトリの開発環境から利用できる、Windows側の支援パーツを育てる記録。
 共通処理の実装・確認結果はこの文書、利用先の構成・対象名・適用結果は利用先の文書に残す。
 
+## 最初の一巡の計画
+
+到達点は、利用側の既存PowerShellの一部分を共通パーツの呼出しへ置き換え、実際の開発環境で理解・変更・再利用しやすくなることを確認すること。
+既存スクリプトの全面的な書換えは完了条件としない。下表を進捗の入口として更新し、検査の詳細は後半へ記録する。
+
+| 段階 | 内容 | 状態・確認する区切り |
+| --- | --- | --- |
+| 1 | CLI実行・一覧・状態取得 | 確認済み。計画と結果を値で保持し、既存CLI／スクリプトと対照した |
+| 2 | 状態確認付き単発exec | 確認済み。停止中の見送り、稼働中の実行、引数・出力・失敗終了を確認した |
+| 3 | 期限付き状態待機 | 確認済み。実機の即時一致・時間切れと、模擬応答の遷移・対象変更・確認失敗を検査した |
+| 4 | ログ取得、追従・キャンセル | 確認済み。末尾取得・追従・途中読取り・明示中止を利用者もCalvaで確認。回収・再開始・保持量上限は一括検査でも確認した |
+| 5 | 用途別の準備完了確認 | 未着手。コンテナ稼働とは別に、DB接続受付やWeb応答を期限付きで判定する。判定条件は利用側が選ぶ |
+| 6 | 利用側の既存処理へ適用 | 未着手。既存PowerShellの一部分を選び、利用する版・設定・結果を対照し、再開手順を残す |
+
+段階4までの最初の機能確認は一区切り。次は段階5の用途別準備完了確認。段階数は作業量の比率や固定の所要時間を表さない。
+製品固有の運用判断は利用側、実行・観察の共通処理はlab側に置く。
+画面・iframeの探索継続や探索結果の蓄積は、関連する別テーマとして扱う。
+
 ## 現在地
 
 2026-12-17、最初の範囲として既存 `wslc.exe` の一覧・inspectをWindowsのClojureCLRから読む入口を追加した。
@@ -10,6 +28,7 @@ CLIを実行するユーザーのsessionを使い、SDKの専用sessionは作成
 状態確認付きの単発execも追加し、既存の共有Calva接続から検査済み。利用者も停止中の見送りと稼働中の単発実行を個別に確認した。
 他リポジトリの既存スクリプトは置換せず、コンテナ起動・停止は行わない。
 続く期限付き状態待機も共有Calvaで検査済み。利用者も停止中の時間切れと稼働中の即時一致を個別に確認した。
+末尾ログの一回取得を追加し、AIが共有Calvaで稼働中・停止中を検査済み。利用者も稼働中DBのログがstderr側に取得されることとCLIの正常終了を確認した。
 
 | 配置 | 責務 |
 | --- | --- |
@@ -19,6 +38,9 @@ CLIを実行するユーザーのsessionを使い、SDKの専用sessionは作成
 | [checks/wslc-cli.clj](../checks/wslc-cli.clj) | 実際のCLI sessionで一覧とinspectを照合する読取り検査 |
 | [checks/wslc-exec.clj](../checks/wslc-exec.clj) | 対象を引数で明示して行う、停止中・対象不明の見送りと稼働中のexec検査 |
 | [notebooks/wslc_wait.clj](../notebooks/wslc_wait.clj)・[checks/wslc-wait.clj](../checks/wslc-wait.clj) | 起動・停止を行わず、期限内に指定状態を観測できるか確認するレシピと検査 |
+| [notebooks/wslc_logs.clj](../notebooks/wslc_logs.clj)・[checks/wslc-logs.clj](../checks/wslc-logs.clj) | 稼働中・停止中のコンテナから末尾ログを一度読むレシピと検査 |
+| [HostProcessStream.cs](../HostProcessStream.cs) | 非同期のクライアントプロセス所有、上限付きの出力保持、snapshot、停止・回収 |
+| [notebooks/wslc_log_follow.clj](../notebooks/wslc_log_follow.clj) | ログ追従の開始・途中読取り・明示停止のレシピ |
 
 ## Calvaで試す
 
@@ -128,6 +150,73 @@ waiting
 確認したID・名前・状態・経過時間を `:observations`、最後のinspectの結果概要を `:last-check` に残す。
 待機は観察だけであり、コンテナを起動・停止しない。`running` はDBやWebの接続受付・初期化完了を意味しない。
 
+## 末尾ログを一度読む
+
+[wslc_logs.clj](../notebooks/wslc_logs.clj) を開き、`clr` sessionで `ns` とコメント内のロード用フォームを評価する。
+以降は `wslc-clr-lab.wslc-logs` 名前空間で、各フォームを個別に評価する。
+
+```clojure
+(load-file "notebooks/wslc_logs.clj")
+(def log-target "<一覧で確認した実際のコンテナ名>")
+(def log-plan (logs-plan log-target 20))
+log-plan
+(def log-result (read-logs! log-plan))
+(select-keys log-result [:ok? :executed? :reason :exit-code :timed-out? :elapsed-ms])
+(:container log-result)
+(:stdout log-result)
+(:stderr log-result)
+```
+
+`logs-plan` は末尾の要求行数（1〜10000）、タイムスタンプ有無、タイムアウトを持つ。計画作成だけでは実行しない。
+`read-logs!` はinspectで対象IDを取得し、`wslc logs --tail N --timestamps ID` を一度呼ぶ。
+停止中でも実行でき、起動・停止やログ削除、追従はしない。`:timestamps? false` なら時刻を付加しない。
+`:timeout-ms` はlogs呼出しに適用する。事前inspectは既定30秒。
+対象不明・ID不明の場合は `:executed? false` と理由・`:precheck` を返し、logsを実行しない。
+
+ログは文字列のまま `:stdout`・`:stderr` に保持する。アプリがstderrへ出したログも正常な出力であり、成否は `:ok?`・終了コード・タイムアウトで確認する。
+成功しても出力が空の場合がある。stdoutとstderrを別々に保持するため、両ストリームをまたぐ行の完全な順序は保証しない。
+行数指定はCLIへの要求で、バイト数制限ではない。大きな1行や実データ・認証情報を含む可能性があるため、実ログは公開記録に載せない。
+
+## ログ追従・途中読取り・中止
+
+新しい `HostProcessStream` 型を含むC#ビルドを使う。追加前から動いているルートCLR hostでは型を参照できないため、共有値と利用者の作業を確認してから再起動する。
+Pleasanter等の別host・ブラウザー・DBの再起動は不要。
+
+[wslc_log_follow.clj](../notebooks/wslc_log_follow.clj) を `clr` で開き、`ns` → ロード用フォーム → 各フォームの順に評価する。
+
+```clojure
+(load-file "notebooks/wslc_log_follow.clj")
+(def follow-target "<実際のコンテナ名>")
+(def following-plan (follow-plan follow-target 20))
+following-plan
+(def following (start-follow! following-plan))
+(def current-log (snapshot following))
+(select-keys current-log [:status :completed? :cancelled? :exit-code :error
+                          :dropped-stdout-chars :dropped-stderr-chars])
+(:stdout current-log)
+(:stderr current-log)
+;; 後から読むときはsnapshotを再評価する。
+(def current-log (snapshot following))
+;; クライアントだけを停止・回収する。
+(def stopped-log (stop-follow! following))
+```
+
+`start-follow!` はinspectしたIDに `wslc logs --follow` を実行し、処理中のハンドルを返す。
+`:started? true` はクライアントを起動した意味で、接続成功や完了はsnapshotで確認する。
+REPLへ自動でログを流さず、`snapshot` でその時点の保持値を読む。開始時の `:container` は開始前inspectの状態であり、現在状態を再取得した値ではない。
+
+stdout／stderrは各65536文字を既定の上限として保持する。`:max-chars` で1〜1000000へ変更可能。
+超過分は先頭から捨て、捨てた文字数をsnapshotへ返す。行途中から始まる場合がある。ファイルへの永続保存は行わない。
+両ストリームをまたぐ厳密な出力順序は保証しない。
+
+状態は `:following`・`:draining`・`:completed`・`:failed`・`:cancelled`・`:not-started` を区別する。
+処理中の `:ok?` は `nil`、自然終了時は終了コードと読取りエラーで判定する。利用者の中止は `:cancelled` で、成功終了とは区別する。
+`stop-follow!` は起動したWindowsログクライアントとその子だけを停止・回収し、コンテナ・DBは止めない。
+停止後のsnapshotも保持し、再度の停止も可能。回収が `:stop-timeout-ms`（既定5秒）を超える場合は例外を返すので、ハンドルを残して状態を確認する。
+
+新しい追従を始める前に、既存ハンドルを明示停止する。上書きして失った場合は、同じhostの他の利用者と調整し、`WslcClrLab.HostProcessStream/StopAll` でそのhostの追従クライアントを一括回収できる。
+通常のhost終了時にも回収を試みるが、異常終了時まで保証するものではない。
+
 ## 検査と対照
 
 ```powershell
@@ -184,13 +273,36 @@ AIが既存Calvaの `clr` session・namespace・保持値を確認してから�
 利用者のCalva操作でも、停止中を `running` として待つと約1秒・3回の確認で時間切れ、稼働中は1回・約219msで一致することを確認した。
 最後のinspect自体の成功と、待機全体で期待状態に到達したかを別々に読めることも確認した。
 
+### 末尾ログ取得の追加確認
+
+AIが既存の `clr` sessionと保持値を確認し、同じ接続で以下を検査した。C#の再ビルド・共有REPLの再起動は不要だった。
+
+- 稼働中・停止中の既存対象で末尾3行を一度取得し、終了コード0・出力文字列・対象IDを確認した。実際のログ本文は検査出力へ表示していない。
+- 読取り後も対象の状態が稼働中／停止中のままであることを確認した。
+- 対象不明はinspectの失敗情報を保持し、logsを実行しない。
+- 空のstdoutとアプリstderrを伴う成功、時刻なしの引数構成は模擬応答で検査した。
+
+`checks/wslc-logs.clj` をロードし、`wslc-clr-lab.wslc-logs-check/check!` に稼働中・停止中の対象名を渡すと再確認できる。
+ロードだけでは検査しない。利用者もCalvaから末尾20行の計画・取得・結果確認を実行し、終了コード0でstdoutは空、stderrにDBログが取得されることを確認した。
+
+### 追従用プロセスの検査
+
+`checks/host-process-stream.ps1` は検査用PowerShellプロセスで、終了前の読取り、改行なし大量出力の上限、中止・回収、停止の再評価、再開始、自然な終了コード7を検査する。
+実WSLcの検査は `checks/wslc-log-follow.clj` をロードし、`wslc-clr-lab.wslc-log-follow-check/check!` に稼働中の明示した対象を渡す。
+新しい型を含むhostが必要。検査対象には過去のログが1行以上必要で、本文を検査出力へ表示しない。
+2026-12-17、プロセス単体の全検査と、別の検査hostでの実WSLc追従・途中読取り・停止・再開始が成功した。
+検査終了時のクライアント登録は0件で、対象DBコンテナは稼働中を維持した。
+その後、利用者がルートCLR hostを停止してJoyrideから再ビルド・再接続し、新しい型とレシピをロードした。
+利用者のCalva操作でも、`:following` の間にsnapshotとDBログを読み、`stop-follow!` で `:cancelled`・`:completed? true`・`:error nil` となることを確認した。
+この実行での終了コード `-1` は明示中止したWindowsクライアントのもので、コンテナの終了やDB停止を示さない。実ログ本文は公開記録へ転記していない。
+
 ## 境界と次の範囲
 
 - CLIのsessionはWindowsユーザーに依存する。別ユーザーのサンドボックスでは、通常ユーザーの既存sessionを参照できない場合がある。
 - タイムアウト時は起動したCLIプロセスとその子を終了する。コンテナやサーバー側の操作完了・取消しを保証するものではない。
-- 現在は同期呼出しで、対話中のキャンセル・ログの逐次配信・出力量の制限は未実装。
+- 単発実行と状態待機は同期呼出し。追従クライアントは非同期で、上限付きsnapshotと明示停止を使う。
 - 対象コンテナの自動起動・作り直し、SDKへの管理移行は行わない。
 
-単発execと期限付き状態待機の最初の機能確認は一区切り。次の候補はログ・キャンセルと用途別の準備完了判定。
+単発exec・期限付き状態待機・末尾ログ取得・追従と中止の最初の機能確認は一区切り。次は用途別の準備完了判定を選び、既存の実行・待機部品と組み合わせて確認する。
 利用側の既存スクリプトと小さな単位で対照してから、共通処理の呼出しへ置き換える。
 ブラウザー探索の計画は [browser-replの次の実験](../browser-repl/README.md#次の実験) で管理する。

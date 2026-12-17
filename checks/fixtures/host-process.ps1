@@ -9,5 +9,12 @@ switch ($Mode) {
         exit 7
     }
     'wait' { Start-Sleep -Seconds 60 }
+    'stream' {
+        [Console]::Out.Write(('o' * 262144) + 'ready')
+        [Console]::Out.Flush()
+        [Console]::Error.Write(('e' * 262144) + 'ready')
+        [Console]::Error.Flush()
+        Start-Sleep -Seconds 60
+    }
     default { throw "Unknown test mode: $Mode" }
 }
