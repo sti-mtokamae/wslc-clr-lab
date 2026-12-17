@@ -14,10 +14,10 @@
 | 2 | 状態確認付き単発exec | 確認済み。停止中の見送り、稼働中の実行、引数・出力・失敗終了を確認した |
 | 3 | 期限付き状態待機 | 確認済み。実機の即時一致・時間切れと、模擬応答の遷移・対象変更・確認失敗を検査した |
 | 4 | ログ取得、追従・キャンセル | 確認済み。末尾取得・追従・途中読取り・明示中止を利用者もCalvaで確認。回収・再開始・保持量上限は一括検査でも確認した |
-| 5 | 用途別の準備完了確認 | 未着手。コンテナ稼働とは別に、DB接続受付やWeb応答を期限付きで判定する。判定条件は利用側が選ぶ |
+| 5 | 用途別の準備完了確認 | 確認済み。利用者もCalvaでDB接続受付、HTTP期待値の不一致と302を受け入れた成功を確認した |
 | 6 | 利用側の既存処理へ適用 | 未着手。既存PowerShellの一部分を選び、利用する版・設定・結果を対照し、再開手順を残す |
 
-段階4までの最初の機能確認は一区切り。次は段階5の用途別準備完了確認。段階数は作業量の比率や固定の所要時間を表さない。
+段階5までの最初の機能確認は一区切り。次は段階6で利用側への適用箇所を選ぶ。段階数は作業量の比率や固定の所要時間を表さない。
 製品固有の運用判断は利用側、実行・観察の共通処理はlab側に置く。
 画面・iframeの探索継続や探索結果の蓄積は、関連する別テーマとして扱う。
 
@@ -41,6 +41,7 @@ CLIを実行するユーザーのsessionを使い、SDKの専用sessionは作成
 | [notebooks/wslc_logs.clj](../notebooks/wslc_logs.clj)・[checks/wslc-logs.clj](../checks/wslc-logs.clj) | 稼働中・停止中のコンテナから末尾ログを一度読むレシピと検査 |
 | [HostProcessStream.cs](../HostProcessStream.cs) | 非同期のクライアントプロセス所有、上限付きの出力保持、snapshot、停止・回収 |
 | [notebooks/wslc_log_follow.clj](../notebooks/wslc_log_follow.clj) | ログ追従の開始・途中読取り・明示停止のレシピ |
+| [notebooks/readiness.clj](../notebooks/readiness.clj)・[checks/readiness.clj](../checks/readiness.clj) | PostgreSQLの接続受付とHTTP期待ステータスの期限付き確認・検査 |
 
 ## Calvaで試す
 
@@ -217,6 +218,53 @@ stdout／stderrは各65536文字を既定の上限として保持する。`:max-
 新しい追従を始める前に、既存ハンドルを明示停止する。上書きして失った場合は、同じhostの他の利用者と調整し、`WslcClrLab.HostProcessStream/StopAll` でそのhostの追従クライアントを一括回収できる。
 通常のhost終了時にも回収を試みるが、異常終了時まで保証するものではない。
 
+## DB・HTTPの準備完了を待つ
+
+[notebooks/readiness.clj](../notebooks/readiness.clj) の `ns` を評価し、`comment` のロード用フォームから順番に試す。既存のルートCLR session `clr` を利用でき、今回の追加に伴う再ビルド・再起動は不要。
+
+```clojure
+(load-file "notebooks/readiness.clj")
+(def db-target "<稼働中のPostgreSQLコンテナ名>")
+(def db-check-plan (postgres-plan db-target))
+db-check-plan
+(def db-ready (wait-ready! db-check-plan))
+(select-keys db-ready [:ok? :reason :timed-out? :attempts :elapsed-ms])
+(:last-check db-ready)
+```
+
+`postgres-plan` はコンテナ内の `pg_isready` で接続受付を判定する。既定は `127.0.0.1:5432`、ユーザー・DB名は `postgres`。実際の構成に応じて計画を `assoc` で変更する。
+inspectで得たIDを後続の確認でも使い、停止中は `:container-not-running` で終える。起動待ちは別の状態待機レシピで行う。
+SQLや認証済みの接続検査は行わないため、業務用ユーザーでのログイン成功・スキーマ準備完了までは示さない。
+
+```clojure
+(def web-check-plan (http-plan "http://127.0.0.1:8080/health" #{200}))
+web-check-plan
+(def web-ready (wait-ready! web-check-plan))
+(select-keys web-ready [:ok? :reason :timed-out? :attempts :elapsed-ms])
+(:last-check web-ready)
+```
+
+HTTPは実際のURLと期待するステータスのsetを指定する。GETのヘッダーまでを読み、本文は読まない。Cookie・リダイレクト追従・暗黙のログインは使わない。例えば302からログイン画面の200へ転送されても成功とは判定しない。
+200自体が業務処理の準備完了を意味するかは、利用側で選んだエンドポイントの契約による。
+
+レシピの `comment` には、このlabのPleasanterで試す実例を置く。先に [Pleasanterの起動手順](../app-projects/pleasanter-lab/README.md) でWebを起動する。
+URLは `http://127.0.0.1:25180/`、期待値は `#{200 302}`。未認証で302が返る場合も、ここではWebの応答確認として受け入れる。ログイン成功を意味しない。
+25432番はPostgreSQL用なのでHTTPの確認先にしない。別アプリへ使う場合はURL・期待値を変更し、その `def web-check-plan` 自体を評価してから `def web-ready` を実行する。
+
+両方とも既定の全体期限は5秒、間隔250ms。`:timeout-ms`・`:interval-ms`・`:probe-timeout-ms` を変更できる。
+1回の上限はDBが2秒、HTTPが1秒で、残りの全体期限を超えない予算を渡す。DBコマンド自体にも `pg_isready -t 1` を指定する。
+OSやプロセス終了処理による超過はあり得る。CLIの中止がコンテナ内プロセスの即時中止まで保証するものではない。
+
+| 結果 | 読み方 |
+| --- | --- |
+| `:reason :ready`・`:ok? true` | 期限内に指定条件を満たした |
+| `:reason :timeout` | 条件を満たさず期限切れ。最後の判定は `:last-check` で読む |
+| `:container-not-running`・`:inspection-failed`・`:probe-failed` など | 対象停止・確認失敗・判定コマンドの異常。再試行せず終了する |
+
+DBの終了コード1・2、HTTPの期待外ステータス・通信失敗・1回の時間切れは期限内で再確認する。
+結果は試行回数と直近32件の `:observations`、`:last-check`、捨てた件数 `:dropped-observations` を保持する。
+コンテナ状態・DB接続受付・HTTP応答はそれぞれ別の観測値として読む。
+
 ## 検査と対照
 
 ```powershell
@@ -296,6 +344,21 @@ AIが既存の `clr` sessionと保持値を確認し、同じ接続で以下を�
 利用者のCalva操作でも、`:following` の間にsnapshotとDBログを読み、`stop-follow!` で `:cancelled`・`:completed? true`・`:error nil` となることを確認した。
 この実行での終了コード `-1` は明示中止したWindowsクライアントのもので、コンテナの終了やDB停止を示さない。実ログ本文は公開記録へ転記していない。
 
+### 準備完了確認の検査
+
+2026-12-17、既存Calvaの `clr` sessionで、実DBの接続受付成功と停止中コンテナの見送りをAIが確認した。
+模擬CLI応答では、準備中から成功への再試行・対象IDの固定・終了コード127での即時終了を確認した。
+ループバック専用の一時HTTPサーバーで、200の成功、503の期限切れ、302を追従しないこと、接続切断・応答遅延での期限切れも確認した。一時サーバーは検査後に回収した。
+この一括検査ではコンテナの起動・停止やSQL実行は行っていない。
+
+利用者のCalva操作で、実DBは1回・630msで接続受付成功。HTTPは期待値200に対して実応答302のため期限切れとなり、条件の不一致を確認した。
+AIも同じ共有REPLの保持値を照合し、期待値を `#{200 302}` にした計画では302を1回・4msで成功判定することを確認した。
+レシピには起動前提と実例を反映した。利用者も修正後のフォームを個別に評価し、302を1回・11msで `:ready` と判定し、観測履歴が1件で終了することを確認した。
+HTTPの確認範囲は指定ステータスの応答までで、転送先やログイン成功は検査していない。
+
+再検査は `checks/readiness.clj` をロードし、`wslc-clr-lab.readiness-check/postgres-check!` に稼働中PostgreSQLと停止中の対象名を順に渡す。
+HTTPは別ターミナルで `.\checks\fixtures\readiness-http.ps1` を起動し、表示されたURLを `wslc-clr-lab.readiness-check/http-check!` に渡す。終了後はターミナルでCtrl+C。ロードだけでは検査を開始しない。
+
 ## 境界と次の範囲
 
 - CLIのsessionはWindowsユーザーに依存する。別ユーザーのサンドボックスでは、通常ユーザーの既存sessionを参照できない場合がある。
@@ -303,6 +366,6 @@ AIが既存の `clr` sessionと保持値を確認し、同じ接続で以下を�
 - 単発実行と状態待機は同期呼出し。追従クライアントは非同期で、上限付きsnapshotと明示停止を使う。
 - 対象コンテナの自動起動・作り直し、SDKへの管理移行は行わない。
 
-単発exec・期限付き状態待機・末尾ログ取得・追従と中止の最初の機能確認は一区切り。次は用途別の準備完了判定を選び、既存の実行・待機部品と組み合わせて確認する。
+単発exec・期限付き状態待機・末尾ログ取得・追従と中止・用途別の準備完了判定は、利用者のCalva操作を含め最初の機能確認が一区切り。次は利用側への適用箇所を選ぶ。
 利用側の既存スクリプトと小さな単位で対照してから、共通処理の呼出しへ置き換える。
 ブラウザー探索の計画は [browser-replの次の実験](../browser-repl/README.md#次の実験) で管理する。
