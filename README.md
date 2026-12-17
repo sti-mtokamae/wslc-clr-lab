@@ -32,8 +32,9 @@ Windows ホスト上に SDK・ツールをフォルダー配置し、Linux や�
 このlabは、独立した開発環境から使えるWindows／WSLc・REPLの支援パーツを育てる場としても使う。
 利用側のリポジトリとは兄弟フォルダーに配置し、利用側がパス・対象コンテナ・実行条件を指定する構成を想定する。
 共通の実行・観察処理はlab側、製品固有の構成・設定・レシピは利用側に置く。親フォルダーの共通設定には依存させない。
-現時点では外部環境向けの共通呼出しAPIは未実装。ルートhostのWSLc SDK sessionとCLIの既存sessionは別なので、既存コンテナをそのままSDK管理へ移せるとは扱わない。
-まず既存CLI経路の状態取得・単発実行を対話的に確認できる部品から試し、利用側の現行スクリプトと対照する。
+最初の部品として、[Windows／WSLcの実行・観察パーツ](docs/WSLC_HOST_SUPPORT.md) に既存CLIの一覧・inspectを値として読む入口を置く。利用側からの組込みはこれから進める。
+ルートhostのWSLc SDK sessionとCLIの既存sessionは別なので、既存コンテナをそのままSDK管理へ移せるとは扱わない。
+状態取得から単発実行・待機・ログへ小さく広げ、利用側の現行スクリプトと対照する。
 
 ## ガイドを読む順番
 
@@ -49,11 +50,13 @@ Windows ホスト上に SDK・ツールをフォルダー配置し、Linux や�
 | React を REPL から扱う | [共用 React オプション](browser-repl/extensions/react/README.md) → [単独実験](app-projects/clj-react-hack/README.md) |
 | Datastar と React のアイランドを組み合わせる | [CLR Star Bridge](app-projects/clr-star-bridge/README.md) → [React アイランド](app-projects/clr-star-bridge/browser/README.md) |
 | WSLc SDK から Linux を操作する | この下の「ルートの WSLc 操作用 host」→ [notebooks/connection.clj](notebooks/connection.clj)・[session.clj](notebooks/session.clj) |
+| 既存の WSLc CLI 環境を Windows の REPL から調べる | [Windows／WSLc支援の手順と推進記録](docs/WSLC_HOST_SUPPORT.md) → [wslc_cli.clj](notebooks/wslc_cli.clj) |
 
 ### 現在地
 
 Pleasanter を題材に、ソフトウェア探索の一巡を確認した。同一プロセスの ClojureCLR とブラウザーの ClojureScript から、定義・DB・画面を照合し、業務作成から問合せの登録・更新・履歴保存まで確認した。
 結果と再確認手順は上の調査文書・レシピに残してあり、必要なときに再開できる。
+Windows側では、[WSLc CLIの状態取得をREPLで扱う支援パーツ](docs/WSLC_HOST_SUPPORT.md)の整備を開始した。実装・検査結果・次の範囲は同文書へ集約する。
 Pleasanter の初期調査は一区切り。次の基盤実験は、[画面・iframeを移っても探索を続け、操作前後の観察結果を関連付けて残す足場の整備](browser-repl/README.md#次の実験)。同ガイドに約1週間の実装・検証順を置く。
 新しい探索対象・アプリの題材は未決定。既存アプリの観察と Razor／Datastar・React の組合せは、この道具立てを確かめる適用例として置く。
 
