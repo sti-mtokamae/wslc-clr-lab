@@ -9,6 +9,7 @@
 CLIを実行するユーザーのsessionを使い、SDKの専用sessionは作成しない。
 状態確認付きの単発execも追加し、既存の共有Calva接続から検査済み。利用者も停止中の見送りと稼働中の単発実行を個別に確認した。
 他リポジトリの既存スクリプトは置換せず、コンテナ起動・停止は行わない。
+続く期限付き状態待機も共有Calvaで検査済み。利用者も停止中の時間切れと稼働中の即時一致を個別に確認した。
 
 | 配置 | 責務 |
 | --- | --- |
@@ -17,6 +18,7 @@ CLIを実行するユーザーのsessionを使い、SDKの専用sessionは作成
 | [checks/host-process.ps1](../checks/host-process.ps1) | 引数・出力・失敗・タイムアウトの検査。WSLcの資源を使わない |
 | [checks/wslc-cli.clj](../checks/wslc-cli.clj) | 実際のCLI sessionで一覧とinspectを照合する読取り検査 |
 | [checks/wslc-exec.clj](../checks/wslc-exec.clj) | 対象を引数で明示して行う、停止中・対象不明の見送りと稼働中のexec検査 |
+| [notebooks/wslc_wait.clj](../notebooks/wslc_wait.clj)・[checks/wslc-wait.clj](../checks/wslc-wait.clj) | 起動・停止を行わず、期限内に指定状態を観測できるか確認するレシピと検査 |
 
 ## Calvaで試す
 
@@ -100,6 +102,32 @@ execution
 inspectとexecの間にコンテナが停止した場合はCLIの失敗を返す。状態確認を排他ロックや実行完了の保証とは扱わない。
 `:timeout-ms` はexec呼出しに適用し、事前のinspectには読取り関数の既定30秒を使う。
 
+## 状態を期限付きで待つ
+
+[wslc_wait.clj](../notebooks/wslc_wait.clj) を開き、CLR session `clr` で冒頭の `ns`、コメントブロックのロード用フォームを順に評価する。
+その後、各フォームを個別に評価する。名前空間は `wslc-clr-lab.wslc-wait`。
+
+```clojure
+(load-file "notebooks/wslc_wait.clj")
+(def observed-target "<一覧で確認した実際のコンテナ名>")
+(def waiting (assoc (wait-plan observed-target "running") :timeout-ms 1000))
+waiting
+(def waited (wait! waiting))
+(select-keys waited [:ok? :reason :timed-out? :elapsed-ms :attempts])
+(:observations waited)
+(:last-check waited)
+```
+
+`wait-plan` は期待する状態（`"running"` または `"exited"`）、全体の期限、確認間隔を指定する計画。
+既定は5秒・250ms間隔。`:timeout-ms`・`:interval-ms` を変更できる。
+実行時は最初に確認したIDを追い、同名の別コンテナを自動で選び直さない。
+各inspectの期限も残り時間へ縮める。実行・回収処理によって返却には期限を少し超える時間がかかり得る。
+
+結果の `:reason` は `:matched`（一致）、`:timeout`（時間切れ）、`:inspection-failed`（inspect失敗）、
+`:invalid-inspection`（状態不明）、`:target-changed`（ID不一致）を区別する。
+確認したID・名前・状態・経過時間を `:observations`、最後のinspectの結果概要を `:last-check` に残す。
+待機は観察だけであり、コンテナを起動・停止しない。`running` はDBやWebの接続受付・初期化完了を意味しない。
+
 ## 検査と対照
 
 ```powershell
@@ -147,6 +175,15 @@ AIが既存Calvaの `clr` session・namespace・保持値を確認してから�
 稼働中・停止中の対象名を順に明示する。稼働中の対象には `uname` と `/bin/sh` が必要。
 ファイルのロードだけでは検査は始まらない。
 
+### 期限付き待機の追加確認
+
+既存の共有Calva接続で、稼働中の即時一致と、停止中を起動せず期限切れになることを実機で確認した。
+状態遷移・対象IDの変更・inspect失敗は模擬応答で確認した。実コンテナの状態を検査のために変えてはいない。
+`checks/wslc-wait.clj` をロードし、`wslc-clr-lab.wslc-wait-check/check!` に稼働中・停止中の対象名を渡すと再確認できる。
+新しい待機の引数で使う期限付きinspectを、既存の読取り関数の追加arityとして実装した。従来の1引数呼出しは既定30秒のまま。
+利用者のCalva操作でも、停止中を `running` として待つと約1秒・3回の確認で時間切れ、稼働中は1回・約219msで一致することを確認した。
+最後のinspect自体の成功と、待機全体で期待状態に到達したかを別々に読めることも確認した。
+
 ## 境界と次の範囲
 
 - CLIのsessionはWindowsユーザーに依存する。別ユーザーのサンドボックスでは、通常ユーザーの既存sessionを参照できない場合がある。
@@ -154,6 +191,6 @@ AIが既存Calvaの `clr` session・namespace・保持値を確認してから�
 - 現在は同期呼出しで、対話中のキャンセル・ログの逐次配信・出力量の制限は未実装。
 - 対象コンテナの自動起動・作り直し、SDKへの管理移行は行わない。
 
-単発execの最初の機能確認は一区切り。次の候補は必要な待機・ログ・キャンセル。
+単発execと期限付き状態待機の最初の機能確認は一区切り。次の候補はログ・キャンセルと用途別の準備完了判定。
 利用側の既存スクリプトと小さな単位で対照してから、共通処理の呼出しへ置き換える。
 ブラウザー探索の計画は [browser-replの次の実験](../browser-repl/README.md#次の実験) で管理する。

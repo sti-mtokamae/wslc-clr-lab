@@ -66,9 +66,13 @@
 
 (defn read-container!
   "Inspect one container. Raw stdout/data may include environment values."
-  [container-name]
-  (validate-container-name container-name)
-  (with-json (run! (command ["inspect" "--type" "container" container-name])) false))
+  ([container-name] (read-container! container-name 30000))
+  ([container-name timeout-ms]
+   (validate-container-name container-name)
+   (when-not (and (integer? timeout-ms) (pos? timeout-ms) (<= timeout-ms 2147483647))
+     (throw (ex-info "Specify a positive timeout-ms within Int32 range" {})))
+   (with-json (run! (assoc (command ["inspect" "--type" "container" container-name])
+                          :timeout-ms timeout-ms)) false)))
 
 (defn exec-plan
   "Describe a single command in a container; does not inspect, start or execute."
