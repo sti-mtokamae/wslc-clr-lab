@@ -32,7 +32,7 @@ Windows ホスト上に SDK・ツールをフォルダー配置し、Linux や�
 このlabは、独立した開発環境から使えるWindows／WSLc・REPLの支援パーツを育てる場としても使う。
 利用側のリポジトリとは兄弟フォルダーに配置し、利用側がパス・対象コンテナ・実行条件を指定する構成を想定する。
 共通の実行・観察処理はlab側、製品固有の構成・設定・レシピは利用側に置く。親フォルダーの共通設定には依存させない。
-[Windows／WSLcの実行・観察パーツ](docs/WSLC_HOST_SUPPORT.md) に既存CLIの状態取得・実行・待機・ログ観察と、DB／HTTPの準備完了判定を置く。利用側からの組込みはこれから進める。
+[Windows／WSLcの実行・観察パーツ](docs/WSLC_HOST_SUPPORT.md) に既存CLIの状態取得・実行・待機・ログ観察と、DB／HTTPの準備完了判定を置く。[PowerShell用の入口](scripts/invoke-host-process.ps1) を追加し、利用側の読取り処理へ選択して適用する経路を実装・対照した。
 ルートhostのWSLc SDK sessionとCLIの既存sessionは別なので、既存コンテナをそのままSDK管理へ移せるとは扱わない。
 状態取得から単発実行・待機・ログへ小さく広げ、利用側の現行スクリプトと対照する。
 
