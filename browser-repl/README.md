@@ -116,12 +116,61 @@ page-id はホットリロードでは保持され、ページ再読込み・遷
 Calva の接続解除やブラウザータブを閉じるだけでは JVM は停止しない。
 Web アプリと DB の停止方法は、それぞれのアプリのガイドに従う。
 
+## 対象を捕捉して読む
+
+[observation.cljs](src/browser_repl/observation.cljs) に、ページ内の観察対象を捕捉し、有効性を確認してから読む共通機能を置く。React・特定アプリ・WSLcには依存しない。単独buildはこの名前空間の定義も読み込む。適用先では共用`src/`をsource-pathsへ加え、開発用entryやレシピからrequireする。
+
+適用側は、現在の画面を解決する同期関数を渡す。準備済みなら`{:status :ready :key <画面を識別するデータ> :root <対象DOM要素>}`、準備中なら`:waiting`、未対応なら`:unsupported`を返す。`:reason`も付けられる。`:root`は現在のdocumentに接続している要素とし、フォーム等の別の参照の寿命も確認する場合は`:token`へその既存オブジェクトを渡す。アプリ固有のURL解釈・DOM・store・準備完了判定は適用側に置く。
+
+次はページ全体を対象にした最小例。Calvaのブラウザー側sessionでフォームを一つずつ評価する。
+
+```clojure
+(in-ns 'cljs.user)
+(require '[browser-repl.observation :as observation])
+(def target
+  (observation/capture-target
+    (fn [] {:status :ready :key :document-body :root (.-body js/document)})))
+(:status target)
+(observation/target-status target)
+(observation/read-target target
+  (fn [{:keys [root]}]
+    {:input-count (.-length (.querySelectorAll root "input"))}))
+```
+
+実際の画面探索では、`:root`を対象コンポーネントの境界に絞る。URLが変わらないタブ切替え等は`:key`、同じDOM内でのフォーム等の作り直しは`:token`で区別する。共通側が業務画面の意味や参照の寿命を自動推定するものではない。
+
+| 入口 | 結果・役割 |
+| --- | --- |
+| `capture-target` | 解決関数を呼び、準備済みなら`:captured`のhandleを返す。未準備等ではその状態を返すので、捕捉結果を確認する |
+| `target-status` | 捕捉したページID・URL・画面キー・DOM参照・tokenが現在も一致するか確認する。readerは呼ばない |
+| `read-target` | 有効なhandleに対して同期readerを呼び、観察ID・取得時刻・ページ・対象概要・値を返す。readerにはその時点で解決したscopeを渡す |
+
+`read-target`の成功は`:observed`。対象不一致は`:stale`、適用側の準備中・未対応は`:waiting`・`:unsupported`、例外等は`:error`になる。読取り前に不一致ならreaderを呼ばず、読取り後の再確認で変化していれば値を破棄する。`:phase`は`:before-read`／`:after-read`、`:reason`は`:url-changed`・`:scope-changed`・`:root-detached`等で理由を示す。切替先の自動選択やreaderの再実行はしない。`:stale`を見たら、現在の画面を確認して対象を明示的に捕捉し直す。
+
+状態確認は呼出し時点の照合であり、画面遷移の常時監視や世代の自動追跡ではない。途中の変化を観察せず、同じURL・キー・参照へ戻った場合は検出できない。必要な世代情報は適用側のtokenで表す。解決関数とreaderは同期の読取り専用とし、Promiseを返すreaderは`:async-reader-unsupported`になる。
+
+handleにはDOM・token・関数の参照があるので、そのruntime内だけで保持する。観察結果の共通メタデータはこれらの参照を含めない。readerが返す`:value`も、必要なデータだけに絞る。保存先・ファイルへの書込み・再読込みはまだ追加していない。
+
+### 検査と最初の適用確認
+
+[observation_checks.cljs](notebooks/browser_repl/observation_checks.cljs)は非表示の独立DOMを作り、通常読取り、対象のキー・参照・tokenの差替え、DOMの切離し、ページID・URLの不一致、読取り中の対象変化、準備中・未対応・例外を検査する。製品固有のselectorやAPIは使わず、検査後にDOMを回収する。ロードだけでは検査を実行しない。
+
+```clojure
+(in-ns 'cljs.user)
+(require '[browser-repl.observation-checks :as observation-checks])
+(observation-checks/check!)
+```
+
+2026-12-18、保存済みソースをWindowsブラウザーの既存共有runtimeで再評価し、5グループの検査が成功、残存fixtureは0件だった。単独buildも49ファイル・ClojureScript警告0件でコンパイルできた。既知のJava 25のUnsafe警告は出る。外部SPAの適用側readerでも共通機能を確認した。同じページ内の表示切替えで、捕捉済み対象は`:stale / :url-changed`となりreader呼出し0回、新しい対象を捕捉すると`:observed`になった。確認後は元の表示へ戻した。適用側のソースやサーバー設定は変更せず、labの保存済みソース本文をMCPで評価した一時的な接続確認である。常設の依存設定への組込みは未実施。
+
+現在はトップページのdocument内の要素が対象。iframe内の要素は`:foreign-document`で未対応とする。別タブのruntime選択・接続切断の判定はCalva／MCP側で行う。ブラウザー内のこの関数だけで、接続が切れたことを返せるとは扱わない。
+
 ## 次の実験
 
 **画面を普通に操作しながら、Calva で探索を続け、観察結果をソース・サーバー・DBの調査へ結び付けられる状態**を目指す。
-以下は未実装の計画。約1週間で、より大きな既存システムへ探索を持ち込むための足場を整える目安であり、対象システムの業務解析はその後に行う。
+以下は全体計画。上の対象捕捉・有効性確認・観察結果の共通形式を最初の実装とし、自動読込み・runtime選択補助・iframe対応・記録の保存と再読込みは今後の範囲とする。約1週間という期間は足場を整える当初の目安であり、対象システムの業務解析は別に選ぶ。
 Pleasanter の探索では、画面遷移後の定義の再読込みと、表示中のタブ・評価先 runtime の食い違いが操作を中断させた。
-最初は既存の Pleasanter ページを適用先とし、共用できる仕組みとアプリ固有の読取りを分けて試す。
+通常遷移を持つ既存ページやSPAを、必要な機能に応じて適用先に選ぶ。共用できる仕組みとアプリ固有の読取りを分けて試す。
 
 ### 目指す操作感
 

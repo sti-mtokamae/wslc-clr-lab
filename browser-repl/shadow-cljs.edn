@@ -8,5 +8,5 @@
  :builds {:browser {:target :browser
                     :output-dir ".local/public/js"
                     :asset-path "/js"
-                    :modules {:main {:entries [browser-repl.core]}}
+                    :modules {:main {:entries [browser-repl.core browser-repl.observation]}}
                     :devtools {:devtools-url "http://127.0.0.1:29630"}}}}
