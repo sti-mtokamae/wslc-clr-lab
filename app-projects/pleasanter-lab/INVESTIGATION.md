@@ -60,10 +60,12 @@ CLR session で [notebooks/investigation.clj](notebooks/investigation.clj) を�
 
 #### A：テンプレートのプレビュー
 
-ブラウザーで `http://127.0.0.1:25180/` を開いてから、レシピのシナリオAを実行する。
-以下はレシピと同じ名前空間で評価する例。
+シナリオAもB・Cと同様に、先頭のフォームで対象画面へ移動する。Cの編集画面からAをやり直す場合も、Aの先頭から始める。
+画面遷移の後は読込みとブラウザーREPLの再接続を待ち、続くフォームを一つずつ評価する。以下はレシピと同じ名前空間で評価する例。
 
 ```clojure
+(.assign js/location "http://127.0.0.1:25180/")
+;; 読み込み・再接続を待ってから、以下を個別に評価する。
 (require 'pleasanter-browser.investigation :reload-all)
 (p/status)
 (def page-id (:page-id (p/status)))
@@ -74,8 +76,11 @@ CLR session で [notebooks/investigation.clj](notebooks/investigation.clj) を�
 (inquiry-preview)
 ```
 
-page-id のコピー・貼付けは不要。ページ再読込み・遷移後は値が変わるため、トップへ戻ってAをやり直す場合も require と def を再評価する。
+page-id のコピー・貼付けは不要。画面遷移で調査用関数と保持値が失われるため、移動後に require と def を再評価する。
+require は画面を移動しない。編集画面のままrequireから始めると `open-menu!` のトップ画面検査で `Wrong URL` になる。
 期待する結果は候補202件、選択ID `Template30`、仮タイトル `問合せ管理`。プレビュー内容の照合結果は後述する。
+2026-12-18、C→Aのやり直しと、A→B→Cの連続実行を共有Calvaで確認した。画面遷移ごとにブラウザーREPLの再接続とレシピの再ロードを行い、候補202件・`Template30` のプレビュー、サイト1の一覧見出し、問合せ2の状況・緊急度ともに200を取得した。最後は問合せ2の編集画面を表示し、作成・保存は行っていない。
+同日、関係者向けの一通りのデモも完了した。画面を並べた状態では、Computer Useを使わず共有REPLだけでA→B→Cを繰り返し実行できた。
 
 #### B：既存サイトの一覧を読む
 

@@ -81,11 +81,12 @@ cd C:\dev\wslc-clr-lab
 
 `.local/nrepl-app/` へビルドし、`127.0.0.1` の空きポートで起動する。
 ポートは project root の `.nrepl-port` と起動メッセージに出る。Calva の
-**Connect to a Running REPL Server in the Project** から Generic を選び、表の project root と `127.0.0.1:ポート番号` を指定する。
+**Connect to a Running REPL Server in the Project** で先に表の project root を選び、次の **Project Type/Connect Sequence** で Generic を選択し、`127.0.0.1:ポート番号` を指定する。
 
-ブラウザー用は同コマンドで **shadow-cljs** を選び、ブラウザー用の project root を指定する。
+ブラウザー用は同コマンドで先にブラウザー用の project root を選び、次に **shadow-cljs** を選ぶ。
 ポートはそのフォルダーの `.local/shadow-cache/nrepl.port` にあり、単独用は `29001`、Pleasanter 用は `29002`、React 単独実験は `29003`、CLR Star Bridge browser は `29004`。
 build `browser` を選び、対象ページの runtime へ接続する。ブラウザー用にも Generic を使う手順ではない。
+JVM側に接続したところで止まる場合は **Calva: Select CLJS Build Connection** から `:browser` を選ぶ。runtime待ちの場合は対象Webページを開くか再読み込みする。
 
 lab 単体を開く場合は、標準の **Calva: Start a Project REPL and Connect (aka Jack-In)** と専用設定も利用できる構成。
 この標準メニューからの起動操作は未確認。横断 workspace では上記の Joyride 入口を使う。

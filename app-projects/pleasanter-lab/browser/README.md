@@ -40,8 +40,15 @@ Pleasanter 本来の JS・CSS の配信先 `wwwroot/` とは別の配置にな�
 前項で手動起動したサーバーへ接続する手順：
 
 1. VS Code で `app-projects/pleasanter-lab/browser/notebooks/recipes.cljs` を開く。
-2. **Calva: Connect to a Running REPL Server in the Project** から **shadow-cljs** を選び、下表の browser 用 project root と `127.0.0.1:29002` に接続する。
-3. build `browser` と、Pleasanter ページの runtime を選ぶ。
+2. **Calva: Connect to a Running REPL Server in the Project** を実行し、先に下表の browser 用 project root を選ぶ。
+3. 次の **Project Type/Connect Sequence** で **shadow-cljs** を選び、`127.0.0.1:29002` に接続する。
+4. build `browser`（選択画面では `:browser`）と、Pleasanter ページの runtime を選ぶ。JVM側のプロンプトで止まる場合は **Calva: Select CLJS Build Connection** から `:browser` を選ぶ。
+
+`Waiting for shadow-cljs runtimes...` はブラウザーの接続待ち。`-BrowserRepl` 付きのWebが起動した状態で対象ページを開く。すでに開いている場合は再読み込みし、そのページのruntimeを選ぶ。
+`clj`／`clj:2` などのJVM側プロンプトだけでは、ブラウザーで評価できる状態とは判断しない。
+buildの候補にある **`browser-repl`** はshadow-cljsの単独テストページ用。この適用例では **`:browser`** を選ぶ。
+`(p/status)` のURLが `http://localhost:29640/repl-js/browser-repl`、`:p-present? false` なら、そのテストページを評価している。
+**Calva: Select CLJS Build Connection** で `:browser` に切り替え、URLがPleasanterの25180番、`:p-present? true` であることを確認してからレシピを進める。
 
 親 `C:\dev` の設定変更は不要。リポジトリの **Pleasanter browser (ClojureScript)** 接続設定では、下表の session 名を使う。
 標準の shadow-cljs 接続で名前が異なる場合は、Calva の接続一覧から実際のブラウザー側 session を確認する。

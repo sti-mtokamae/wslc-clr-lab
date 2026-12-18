@@ -72,7 +72,12 @@
 
 (comment
   ;; シナリオA：テンプレートのプレビュー（作成・保存はしない）。
-  ;; ブラウザーで http://127.0.0.1:25180/ を開いてから始める。
+  ;; B・Cの画面からも、このブロックの先頭からやり直せる。
+  ;; comment全体ではなく、中の各フォーム末尾でCtrl+Enterして順に個別評価する。
+  ;; まずトップ画面へ移動する。
+  (.assign js/location "http://127.0.0.1:25180/")
+  ;; 画面の読み込みとブラウザーREPLの再接続を待ってから、以下を個別に評価する。
+  ;; require :reload-all、p/status、新しいpage-idの定義、open-menu!の順に進める。
   ;; Load these recipes in the pleasanter-browser-cljs REPL.
   (require 'pleasanter-browser.investigation :reload-all)
   ;; 1. トップ画面で接続先を確認し、ページIDを保持する。
@@ -85,8 +90,11 @@
   ;; メニュー表示・プレビューはリクエストを送るが、サイトは作成しない。
   (open-menu! page-id)
   (count (:entries (template-menu)))
+  ;; メニューの応答を待ち、画面が表示されてからプレビューを評価する。
   (preview-inquiry! page-id)
-  (inquiry-preview))
+  (inquiry-preview)
+  ;; ここでテンプレートのプレビューを確認できる。
+  :rcf)
 
 (comment
   ;; シナリオB：既存サイトの一覧画面を読む。Aとは別に実行できる。
