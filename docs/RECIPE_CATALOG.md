@@ -1,7 +1,7 @@
 # レシピを探して使う（EDN目次）
 
 [探索ツールの全体計画](EXPLORATION_DATA_PLAN.md)の「レシピの目次と検索」に対応する使い方と契約を説明する。
-例えば「コンテナ一覧を読むコードはどこにあるか」を探し、該当するコードと実行例へ辿るための仕組み。
+主な題材のCLR Star Bridgeで「通知を更新・観察する手順はどこにあるか」を探し、該当するコードと実行例へ辿る。共通の仕組みでコンテナ一覧などのレシピも検索できる。
 
 ## 最初に開くレシピ
 
@@ -17,7 +17,7 @@ READMEの「登録済みのレシピを探して使う」から、このファ�
 | レシピの説明・タグ・実行先・参照先を保存する目次 | `recipes/catalog.edn` |
 | 目次から見つけて開く操作手順やコード | 各項目の`:source`・`:example`が指すファイル |
 
-目次を読むREPLは`clr`で統一する。業務DB・XTDB・Linuxコンテナ・ブラウザーの起動は、目次の閲覧には不要。
+以下の共通入口は`clr`で評価する。アプリの[observations.clj](../app-projects/clr-star-bridge/notebooks/observations.clj)からは、`clr`または`clr-star`で同じ固定目次を検索できる。業務DB・XTDB・Linuxコンテナ・ブラウザーの起動は、目次の閲覧には不要。
 
 ## 1. 目次を読み、登録されたレシピを一覧にする
 
@@ -35,7 +35,7 @@ READMEの「登録済みのレシピを探して使う」から、このファ�
 (mapv #(select-keys % [:id :description :runtime]) (:recipes recipe-index))
 ```
 
-最後のフォームで、次の5件のID・説明・実行先が返る。
+最後のフォームで、次の11件のID・説明・実行先が返る。
 
 | ID | 内容 | レシピを実行する環境 |
 | --- | --- | --- |
@@ -44,26 +44,33 @@ READMEの「登録済みのレシピを探して使う」から、このファ�
 | `:browser/dom-read` | ページのURL・タイトル・DOMを読む | ブラウザーのClojureScript |
 | `:browser/observation` | 観察対象を捕捉し、有効性を確かめて読む | ブラウザーのClojureScript |
 | `:catalog/browse` | この目次からレシピと参照先を探す | ClojureCLR |
+| `:clr-star/notify` | CLR Star Bridgeの通知を更新する | アプリのClojureCLR（`clr-star`） |
+| `:clr-star/notice-observation` | 通知前後を観察・保存・比較して再開する | 取得・受渡し・保存は複数REPL。保存済み記録の再開はCLR |
+| `:host/readiness` | HTTP／PostgreSQLの準備完了を確認する | ルートのClojureCLR |
+| `:observation/demo` | 架空サンプルで保存・比較・再開を実演する | ClojureCLR |
+| `:clr-star/capture-notice` | 通知領域の実DOMを取得する | ブラウザーのClojureScript |
+| `:clr-star/export-observations` | 取得済みの観察を新規EDNファイルへ渡す | shadow-cljsのJVM Clojure |
 
 `recipe-index`はEDNを読み込んだ時点の値。目次を編集した後は`(def recipe-index (read-lab-catalog))`を再評価して更新する。
 目次を扱うこの入口自身も、通常のレシピとして登録している。最初の入口はREADMEから直接辿り、以後は一覧にも表示される。
 
 ## 2. やりたいことから探し、コードと使い方を開く
 
-「コンテナ一覧を読みたい」という場合は、説明に「一覧」が含まれる項目を探す。
+「通知を調べたい」という場合は、アプリのタグで操作と観察のレシピを探す。
 
 ```clojure
 (in-ns 'wslc-clr-lab.recipe-catalog)
-(search recipe-index {:description "一覧"})
-;; => :host/container-list の1件
+(mapv :id (search recipe-index {:tags #{:clr-star}}))
+;; => [:clr-star/notify :clr-star/notice-observation
+;;     :clr-star/capture-notice :clr-star/export-observations]
 
-(references recipe-index ["wslc-clr-lab" :host/container-list])
+(references recipe-index ["wslc-clr-lab" :clr-star/notice-observation])
 ```
 
 参照先には、次の情報が入る。
 
-- `:source`：`notebooks/wslc_cli.clj`の`read-containers!`関数
-- `:example`：`docs/WSLC_HOST_SUPPORT.md`の「Calvaで試す」
+- `:source`：`app-projects/clr-star-bridge/notebooks/observations.clj`の記録作成・保存・比較のフォーム
+- `:example`：`app-projects/clr-star-bridge/browser/OBSERVATION.md`の準備から再開までの手順
 - `:absolute-path`：エディターで開くための絶対パス
 - `:exists?`：参照するファイルが現在あるか
 
@@ -72,6 +79,12 @@ READMEの「登録済みのレシピを探して使う」から、このファ�
 先に読込みの`:ok?`・`:errors`を確認し、読めなかった目次がある状態を「該当なし」と混同しない。
 
 ## 3. 見つけたレシピを、その実行先で使う
+
+CLR Star Bridgeの調査では、`(search recipe-index {:tags #{:clr-star}})`で4件を探す。
+`:clr-star/notice-observation`の参照先から[通知前後の実観察](../app-projects/clr-star-bridge/browser/OBSERVATION.md)へ進むと、取得・保存・比較・再開を一巡できる。
+この項目の`:runtime :multi-repl`は複数の実行先を順に使う手順で、`:requires`と実行例のsession表に従う。目次を評価しても各sessionへの接続や通知の更新は自動実行しない。
+個別の取得・受渡しから始める場合も、それぞれの項目からコードと実行手順を取得できる。`:clojure-jvm`はshadow-cljsのJVM sessionを指し、ClojureCLRやブラウザーとは別の実行先。
+アプリ配下の[observations.clj](../app-projects/clr-star-bridge/notebooks/observations.clj)にも、同じ固定目次から検索するフォームがある。
 
 コンテナ一覧のレシピは`:runtime :clojure-clr`なので、そのまま`clr`で実行する。例えば次のフォームで、名前と状態を読める。
 
@@ -92,7 +105,8 @@ READMEの「登録済みのレシピを探して使う」から、このファ�
 
 ## 目次の管理と、複数リポジトリからの読込み
 
-このlabへの追加・修正は`recipes/catalog.edn`で行う。ブラウザー側の2件もここへ移し、`browser-repl/recipes/`に別の目次は持たない。
+このlabへの追加・修正は`recipes/catalog.edn`で行う。共通ブラウザー操作の2件もここへ移し、`browser-repl/recipes/`に別の目次は持たない。
+今回整備した実行レシピはすべて登録する。一巡の手順に加え、ブラウザー取得・JVM受渡し・準備完了確認・架空サンプルの実演も個別に検索できる。共通関数だけの実装ファイルと自動検査コードは、レシピを支える部品として扱う。
 全レシピの自動収集や、登録情報からの自動実行は今回の範囲に含めない。
 
 複数リポジトリで使うための低水準APIとして`read-catalogs`も残している。
@@ -126,3 +140,9 @@ locatorの正しさや対象版との一致は自動検証しない。[観察記
 2026-12-19の初回検査は既存4件・2か所で3テスト・47項目が成功した。
 2026-12-20、利用者の操作順を見直し、labの目次を1ファイルへ統合した。入口のレシピ自身を追加して5件とし、`read-lab-catalog`・一覧・検索・参照先取得をREADMEと同じ順に揃えた。
 見直し後は共有CLRと別のCLRプロセスで4テスト・58項目が成功した。5件の検索・参照、入口自身の検索、作業フォルダーから独立した通常の入口、複数置場・別リポジトリ・部分失敗・ID衝突・不正EDNを検査した。
+観察記録の検査も7テスト・106項目が成功し、統合した目次からの再開を確認した。共有REPLで保存した2件を、作業フォルダー`C:\dev`の別CLRプロセスで読み戻し、ID・2→3の比較・参照先・警告をassertで照合した。一時検査ファイルは回収し、共有REPLは停止していない。
+
+同日、CLR Star Bridgeの通知更新と通知前後の観察手順を加えて7件とし、共有CLRで4テスト・65項目が成功した。アプリ用タグ・複数REPLの実行先による検索と、アプリ固有の手順への参照を確認した。
+取得済みの実観察の本文・ID・取得元情報を保ち、アプリ用レシピキーで別フォルダーへ保存した2件は、別CLRプロセスからも比較・再開できた。過去の共通キーの記録は変更していない。共通A2の7テスト・106項目も成功した。
+
+今回整備した実行レシピをすべて目次へ反映し、11件とした。共有CLRで5テスト・78項目が成功し、実行レシピ5ファイルの登録、検索結果、全項目のコード・実行例への参照を確認した。共通A2の7テスト・106項目も再検査で成功した。

@@ -1,0 +1,112 @@
+# 観察を保存・比較して再開する（A2）
+
+[探索ツールの全体計画](EXPLORATION_DATA_PLAN.md)のうち、観察記録の保存・比較・再開の実装・使い方を説明する。
+
+[レシピの目次](RECIPE_CATALOG.md)で見つけたレシピに、前回の観察記録を関連付ける共通部品を扱う。
+主な探索対象の[CLR Star Bridgeの通知前後の実観察](../app-projects/clr-star-bridge/browser/OBSERVATION.md)で、実際の使い方を確かめる。CLRから通知を更新し、ブラウザーで取得した実DOMの値を、ここで説明する共通部品で保存・比較・再開する。
+
+この文書内の最小実演は架空サンプルを使う。架空のブラウザー画面で、項目数が2件から3件に変わった前後の記録をEDNへ保存し、ファイルから読み戻して比較する。
+この架空実演にはブラウザー接続・業務DB・XTDB・Linuxコンテナは不要で、実際の画面操作やDB更新が起きたことを示す例ではない。
+
+## 正本と保存先
+
+- [observations/example.edn](../observations/example.edn)：公開可能な架空サンプル2件。`:evidence :synthetic`を明示する。
+- [notebooks/observation_store.clj](../notebooks/observation_store.clj)：1記録の保存・再読込み・比較・レシピへの関連付け。
+- [notebooks/observation_resume.clj](../notebooks/observation_resume.clj)：一巡の実演。ロードだけではファイルを保存しない。
+- `.local/observations/`：実演で作る保存先。Git対象外。利用側ではそのリポジトリ内の明示した絶対パスを使う。
+
+## 架空サンプルで保存契約を確かめる
+
+実際の探索を始める場合は上記のCLR Star Bridgeの手順へ進む。以下は、アプリやブラウザーを起動せず共通の保存契約を確認する最小実演。
+
+CalvaのルートCLR session `clr`で、以下を1フォームずつ評価する。
+
+```clojure
+(in-ns 'user)
+(load-file "C:/dev/wslc-clr-lab/notebooks/observation_resume.clj")
+(in-ns 'wslc-clr-lab.observation-resume)
+
+(def demo-directory
+  (System.IO.Path/Combine lab-root ".local" "observations"
+    (str "a2-" (System.Guid/NewGuid))))
+(save-demo! demo-directory)
+(def resumed (resume-demo demo-directory))
+
+(mapv :id (:records resumed))
+(:comparison resumed)
+(get-in resumed [:resume :recipe :references])
+(get-in resumed [:resume :warnings])
+```
+
+`demo-directory`を控えておけば、次回はノートブックをロードし、`(resume-demo "控えた絶対パス")`だけで保存済みの記録を読み直せる。
+保存関数の再実行は不要。すでにある観察ファイルは上書きせず、再保存の試行は失敗する。
+再開のために共有REPLを停止する必要はない。別のCLRプロセスでも同じファイルを読み直せる。
+
+## 記録の最小形式
+
+観察は1ファイル1個のEDN map。共通の情報と種類固有の本文を分ける。
+
+| 項目 | 意味 |
+| --- | --- |
+| `:kind`・`:format-version` | `:observation`・`1`。目次の形式とは別に扱う |
+| `:id`・`:observed-at` | 観察IDとUTCの取得時刻。保存日時で代用しない |
+| `:evidence` | 架空サンプルは`:synthetic`、取得した観察は`:observed`。仮説・推定は今回の観察値へ混ぜない |
+| `:provenance` | 取得元リポジトリと対象版。呼出し側が明示する |
+| `:recipe` | A1と同じ`[repository recipe-id]`。ソース・実行例へ辿るキー |
+| `:links` | 前の観察ID等の関係。関連付けだけで因果関係は断定しない |
+| `:body` | 既存ブラウザー観察のID・時刻・ページ・対象概要・状態・値等 |
+
+既存の`browser-repl.observation/read-target`は変更しない。架空サンプルの本文はその結果を手掛かりにしたデータで、実観察では取得結果を本文へ入れる。生きたDOMや関数を含むhandleは保存しない。
+IDと時刻は本文とも照合する。保存できる値はnil・真偽値・文字列・keyword・整数・有限のdoubleと、それらを含むmap／vector／setに限定する。ライブオブジェクト、関数、シンボル、レコード、シーケンス、ratio、decimal、非有限数等を暗黙に文字列化して保存しない。
+
+版情報は、実際の対象には`:commit`と`:worktree`、架空サンプルには`:label`を使う。
+未コミットの変更がある場合は`:worktree :modified`に加えて`:snapshot`で変更状態を識別する。
+これらは呼出し側が指定する情報で、Gitの自動調査やソーススナップショットの採取は行わない。
+同じラベルが付いていても、コードの同一性や再現性を自動検証したことにはならない。
+
+## 比較と再開で区別すること
+
+比較は、レシピ・架空／実観察の区分・出所と版・ページURL・対象キーが揃い、両方とも`:observed`で値を持つ場合に行う。
+値が同じか異なるかと、前だけ・後だけ・共通のデータを返す。`:value nil`と`:value`未取得は区別する。
+差分は`clojure.data/diff`の形式。vectorの差分にあるnilは、値が変化していない位置の埋め合わせにも使われるため、元の観察と併せて読む。
+対象や版が異なる場合、`:stale`や`:error`の場合は値の差を成功結果として返さない。
+時刻順の前後や`:previous`は比較を選ぶ手掛かりであり、変更原因の証明ではない。
+
+再開時には保存済み観察と、A1の目次から引いたソース・実行例への参照を返す。
+このlabの再開レシピも`read-lab-catalog`を使い、`recipes/catalog.edn`の統合目次から参照先を取得する。
+CLR Star Bridgeの新しい実観察には`:clr-star/notice-observation`を記録し、アプリの取得・保存・再開の手順へ戻る。以前の`:browser/observation`の記録はそのまま読み、共通の観察処理を参照する。
+不明なレシピID、目次のID衝突、目次の部分的な読取り失敗を区別して読む。
+参照先は現在のチェックアウトであり、観察時のソースへの自動checkoutはしない。対象版との一致は未確認であることを警告へ残す。
+
+## 保存・読取りの範囲
+
+保存先・読取り先は絶対パスで明示する。保存前に形式と値を検査し、既存ファイルがあれば失敗する。
+EDN読取りでコードを評価せず、余分なトップレベル値や未対応の値を拒否する。
+通常の書込み例外では、この呼出しが作成した不完全ファイルを回収する。書込み途中のプロセス強制終了・停電に対する原子性は保証せず、不完全なファイルは読取り失敗として扱う。
+秘密情報の除去は呼出し側の責任とし、公開サンプルと実データを同じ保存場所に混ぜない。
+
+WindowsのClojureCLRでの保存・再読込みに加え、通知の実観察1例をブラウザー→JVM→CLRで受け渡し、別CLRプロセスから復元する経路を確認した。EDNの対応値域すべてについて、各ランタイム間の往復を検査したわけではない。
+履歴一覧の自動走査、関連観察IDの自動解決、静的解析記録、Gitの版照合、XTDBへの投入は後続の範囲とする。
+
+## 検査
+
+2026-12-19、共有Calvaの`clr` sessionで2件を`.local/observations/`へ保存し、読み戻した記録の比較が`:changed`、項目数が2→3となることを確認した。
+再開結果から既存の観察レシピのソースと実行例へ辿れ、両ファイルの存在と`:source-version-unverified`警告を確認した。
+別のCLRプロセスを作業フォルダー`C:\dev`から起動して同じ保存先を読み、ID・値・比較・ソース参照が復元できることもassertで照合した。共有REPLは停止していない。
+
+検査入口は[checks/observation-store.clj](../checks/observation-store.clj)。ロードだけでは検査を実行しない。
+
+```clojure
+(in-ns 'user)
+(load-file "C:/dev/wslc-clr-lab/checks/observation-store.clj")
+(wslc-clr-lab.observation-store-check/check!)
+```
+
+2026-12-19、共有CLRで6テスト・97項目が成功した。日本語・深い構造・nilの往復、表示省略設定から独立した保存、上書き拒否、不正記録によるファイル未作成、不正EDNとコード読取り構文の拒否、対象・版・状態の違いによる比較不能、不明・衝突・部分的な目次からの再開を検査した。
+厳密なUTF8変換で書込み例外を発生させ、この呼出しが新規作成したファイルを回収し、既存ファイルを壊さないことも確認した。一時検査ファイルは回収済みで、共有REPLの評価エラーログは空だった。
+
+2026-12-20、目次の統合に合わせて再検査し、共有CLRと別のCLRプロセスで7テスト・106項目が成功した。
+実演の保存・再開を検査に追加し、前後の記録と差分、`recipes/catalog.edn`を出所とする参照先、その存在と版未照合の警告を確認した。
+共有REPLで新しく保存した2件も、作業フォルダー`C:\dev`の別CLRプロセスで再開できた。一時ファイルは回収し、共有REPLは停止していない。
+
+同日、CLR Star Bridgeの実通知前後を`:evidence :observed`で保存した。通知本文だけが差分、見出しが共通として返り、別CLRプロセスからID・値・前の観察ID・比較結果・現在のレシピ参照を復元できた。ブラウザーとJVMの受渡し用レシピも実行し、同じ出力先への再書込みが拒否されることを確認した。共通の保存・比較部品は変更せず、既存の7テスト・106項目も成功した。再現手順と制約は上記の実観察ガイドにまとめる。

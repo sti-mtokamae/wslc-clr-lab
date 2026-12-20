@@ -4,6 +4,8 @@
 共用 SDK・JDK の準備は [lab の README](../README.md#初回準備) を参照。
 アプリの起動・レシピ・DB は各アプリのガイドに置き、この文書では Calva 共通の操作を扱う。
 
+主な題材で探索を始める場合は、[CLR Star Bridgeの検索・再開の入口](../app-projects/clr-star-bridge/README.md#レシピを探して前回の調査から再開する)へ進む。通知の操作は`clr-star`、実DOMの取得は`clr-star-browser-cljs`、本文のファイル受渡しは`clr-star-browser-clj`を使う。目次検索・保存・再開は`clr`または`clr-star`で行え、保存済み記録の再開だけならブラウザーやHTTPの起動は不要。
+
 ## 接続先
 
 ### ClojureCLR（.NET）
@@ -11,7 +13,7 @@
 | 用途 | Joyride で選ぶ設定 | session | project root |
 | --- | --- | --- | --- |
 | WSLc 操作 | ClojureCLR (.NET host, experimental) | `clr` | `C:\dev\wslc-clr-lab` |
-| Web 実験 | CLR Star Bridge (Razor + Datastar) | `clr-star` | `C:\dev\wslc-clr-lab\app-projects\clr-star-bridge` |
+| 主な探索対象のアプリ操作 | CLR Star Bridge (Razor + Datastar) | `clr-star` | `C:\dev\wslc-clr-lab\app-projects\clr-star-bridge` |
 | Pleasanter 観察・操作 | Pleasanter (ClojureCLR + Web) | `pleasanter` | `C:\dev\wslc-clr-lab\app-projects\pleasanter-lab` |
 
 この表の session は .NET プロセスへ接続する。アプリ固有の手順は
@@ -23,16 +25,15 @@
 | Joyride で選ぶ設定 | session（JVM / ブラウザー） | project root |
 | --- | --- | --- |
 | ClojureScript browser (standalone) | `browser-clj` / `browser-cljs` | `C:\dev\wslc-clr-lab\browser-repl` |
-| Pleasanter browser (ClojureScript) | `pleasanter-browser-clj` / `pleasanter-browser-cljs` | `C:\dev\wslc-clr-lab\app-projects\pleasanter-lab\browser` |
-| React option lab (Helix + UIx) | `react-lab-clj` / `react-lab-cljs` | `C:\dev\wslc-clr-lab\app-projects\clj-react-hack` |
 | CLR Star Bridge browser (React island) | `clr-star-browser-clj` / `clr-star-browser-cljs` | `C:\dev\wslc-clr-lab\app-projects\clr-star-bridge\browser` |
+| React option lab (Helix + UIx) | `react-lab-clj` / `react-lab-cljs` | `C:\dev\wslc-clr-lab\app-projects\clj-react-hack` |
+| Pleasanter browser (ClojureScript) | `pleasanter-browser-clj` / `pleasanter-browser-cljs` | `C:\dev\wslc-clr-lab\app-projects\pleasanter-lab\browser` |
 
 shadow-cljs は共用 JDK 上で動き、ブラウザーで評価するための接続を提供する。
 DOM・JavaScript を操作するときは **ブラウザー側の session** を選ぶ。JVM 側・ClojureCLR 側とは別の評価先。
-準備・ページの開き方は [共用 browser-repl](../browser-repl/README.md) と
-[Pleasanter browser](../app-projects/pleasanter-lab/browser/README.md) を参照。
-任意の React 実験は [単独実験](../app-projects/clj-react-hack/README.md) と
-[CLR Star Bridge browser](../app-projects/clr-star-bridge/browser/README.md) に準備・接続・レシピをまとめている。
+主な題材の準備・ページの開き方は[CLR Star Bridge browser](../app-projects/clr-star-bridge/browser/README.md)と[通知の実観察](../app-projects/clr-star-bridge/browser/OBSERVATION.md)を参照。
+共通の仕組みは[共用browser-repl](../browser-repl/README.md)、ほかの適用例は[Pleasanter browser](../app-projects/pleasanter-lab/browser/README.md)に置く。
+任意のReact実験は[単独実験](../app-projects/clj-react-hack/README.md)とCLR Star Bridge browserにまとめている。
 
 session 名は Calva 上の識別名。手動の Generic 接続では既定名 `clj` になる場合がある。
 人と AI は project root・namespace・session key を確認して対象を明示する。

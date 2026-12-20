@@ -1,8 +1,13 @@
-# CLR Star Bridge の React アイランド
+# CLR Star Bridge のブラウザーREPL
 
-Razor／Datastar が管理する画面の一部に React を配置し、ClojureScript REPL から操作する開発用の例。
+CLR Star Bridgeの画面をClojureScript REPLから観察・操作するための準備・接続ガイド。
+主な探索の一巡は[通知前後の実観察](OBSERVATION.md)。レシピを探し、通知の操作前後を取得して保存・比較し、前回の記録から再開する。
+
+Razor／Datastarが管理する画面の一部にReactを配置して操作するアイランド実験も含む。
 [共用 React オプション](../../../browser-repl/extensions/react/README.md) を直接参照する。
 `app-projects/clj-react-hack` には依存しない。
+
+Reactアイランドは同じ接続基盤を使う別の実験で、通知の観察にはReactの操作は不要。
 
 ## 準備・起動
 
@@ -33,6 +38,8 @@ project root をこの `browser` フォルダー、接続先を `127.0.0.1:29004
 この設定は shadow-cljs を起動するもので、CLR host／HTTP は別途起動する。手動 watch と重ねない。
 
 ## 2つの REPL で試す
+
+Reactアイランドの操作とは別に、通知領域の実DOMを取得して保存・比較する[実観察の手順（A2）](OBSERVATION.md)もある。
 
 ブラウザー側 session で [notebooks/recipes.cljs](notebooks/recipes.cljs) のフォームを評価する。
 

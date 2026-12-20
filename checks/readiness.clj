@@ -1,22 +1,46 @@
-(ns wslc-clr-lab.readiness-check)
-(load-file "notebooks/readiness.clj")
-(require '[wslc-clr-lab.readiness :as ready]
-         '[wslc-clr-lab.wslc-cli :as cli])
+(ns wslc-clr-lab.readiness-check
+  (:import [System.IO Path]))
 
-(defn http-check! [base-url]
+(def lab-root
+  (Path/GetDirectoryName (Path/GetDirectoryName (Path/GetFullPath *file*))))
+(load-file (Path/Combine lab-root "checks/readiness-common.clj"))
+(require '[wslc-clr-lab.readiness :as ready]
+         '[wslc-clr-lab.readiness-common-check :as common])
+
+(defn synthetic-check!
+  "Use only fake CLI results. Does not read or change real containers."
+  []
+  (common/check!))
+
+(defn http-check!
+  "Use an explicitly supplied local fixture URL; no application or DB is needed."
+  [base-url]
   (let [probe #(assoc (ready/http-plan (str base-url %) #{200})
                       :timeout-ms 650 :interval-ms 75 :probe-timeout-ms 200)]
-    (let [result (ready/wait-ready! (assoc (probe "/ready") :timeout-ms 5000 :probe-timeout-ms 2000))]
+    (doseq [path ["/ready" "/headers-only"]]
+      (let [result (ready/wait-ready! (assoc (probe path) :timeout-ms 5000 :probe-timeout-ms 2000))]
+        (assert (:ok? result))
+        (assert (= :succeeded (:status result)))
+        (assert (= 200 (get-in result [:last-check :status-code])))
+        (assert (false? (get-in result [:last-check :retryable?])))
+        (assert (false? (get-in result [:last-check :retried?])))))
+    (let [result (ready/wait-ready! (assoc (probe (str "/recover?run=" (System.Guid/NewGuid))) :timeout-ms 5000 :probe-timeout-ms 2000))]
       (assert (:ok? result))
-      (assert (= 200 (get-in result [:last-check :status-code]))))
+      (assert (= [503 200] (mapv :status-code (:observations result))))
+      (assert (= [true false] (mapv :retryable? (:observations result))))
+      (assert (= [true false] (mapv :retried? (:observations result)))))
     (doseq [[path code] [["/unavailable" 503] ["/redirect" 302]]]
       (let [result (ready/wait-ready! (probe path))]
+        (assert (= :timed-out (:status result)))
         (assert (= :timeout (:reason result)))
-        ;; The final remaining budget can expire before another header arrives.
         (assert (some #(= code (:status-code %)) (:observations result)))
         (assert (every? #(= code %) (keep :status-code (:observations result))))
-        (assert (> (:attempts result) 1))))
-    ;; HttpClient may retry a connection closed before any response headers.
+        (assert (> (:attempts result) 1))
+        (assert (false? (get-in result [:last-check :retried?])))))
+    ;; A 302 response is accepted only when declared, without following its Location.
+    (let [result (ready/wait-ready! (assoc (probe "/redirect") :expected-statuses #{302}))]
+      (assert (:ok? result))
+      (assert (= 302 (get-in result [:last-check :status-code]))))
     (let [result (ready/wait-ready! (assoc (probe "/drop") :timeout-ms 3000 :probe-timeout-ms 1200))]
       (assert (= :timeout (:reason result)))
       (assert (some #(= :http-request-failed (:reason %)) (:observations result))
@@ -25,30 +49,24 @@
       (assert (= :timeout (:reason result)))
       (assert (= :probe-timeout (get-in result [:last-check :reason])))
       (assert (< (:elapsed-ms result) 3000))))
-  (println "PASS: HTTP readiness, status mismatch, redirects, disconnect and timeout.")
   :http-readiness-passed)
 
-(defn postgres-check! [running-target stopped-target]
+(defn postgres-check!
+  "Optional real check: caller must explicitly supply running/stopped containers.
+  Never called on load, or by synthetic-check!. Does not start or stop a container."
+  [running-target stopped-target]
   (let [result (ready/wait-ready! (ready/postgres-plan running-target))]
     (assert (:ok? result))
+    (assert (= :succeeded (:status result)))
     (assert (= :accepting-connections (get-in result [:last-check :reason]))))
   (let [result (ready/wait-ready! (ready/postgres-plan stopped-target))]
-    (assert (= :container-not-running (:reason result))))
-  ;; No real container changes: exercise retry, pinned ID and invalid command failure.
-  (let [targets (atom []) calls (atom 0)]
-    (with-redefs [cli/read-container! (fn [target _]
-                                     (swap! targets conj target)
-                                     {:ok? true :data [{"Id" "fixed-id" "State" {"Running" true}}]})
-                  cli/run! (fn [plan]
-                             (let [code (if (= 1 (swap! calls inc)) 2 0)]
-                               {:ok? (= 0 code) :exit-code code :command plan}))]
-      (let [result (ready/wait-ready! (assoc (ready/postgres-plan "alias") :interval-ms 1))]
-        (assert (:ok? result))
-        (assert (= ["alias" "fixed-id"] @targets)))))
-  (with-redefs [cli/read-container! (fn [_ _] {:ok? true :data [{"Id" "fixed-id" "State" {"Running" true}}]})
-                cli/run! (fn [_] {:ok? false :exit-code 127})]
-    (let [result (ready/wait-ready! (ready/postgres-plan "alias"))]
-      (assert (= :probe-failed (:reason result)))
-      (assert (= 1 (:attempts result)))))
-  (println "PASS: PostgreSQL acceptance, stopped target, retry/pinning and fatal probe failure.")
+    (assert (= :skipped (:status result)))
+    (assert (= :container-not-running (:reason result)))
+    (assert (not (contains? (:last-check result) :exit-code))))
   :postgres-readiness-passed)
+
+(comment
+  (load-file "checks/readiness.clj")
+  (synthetic-check!)
+  ;; Start checks/fixtures/readiness-http.ps1 in a separate terminal first.
+  (http-check! "http://127.0.0.1:<port>"))

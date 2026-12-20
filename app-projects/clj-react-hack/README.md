@@ -1,4 +1,4 @@
-# React REPL 実験
+# React REPL 実験（clj-react-hack）
 
 共用 [React オプション](../../browser-repl/extensions/react/README.md) の小さな適用例。
 既存 Provider 内の Slot に、REPL から Helix／UIx のコンポーネントを表示する。

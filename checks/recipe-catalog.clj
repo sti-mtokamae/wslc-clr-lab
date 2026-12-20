@@ -13,19 +13,16 @@
 (deftest existing-recipes
   (let [index (catalog/read-lab-catalog)]
     (is (:ok? index))
-    (is (= 5 (count (:recipes index))))
+    (is (= 11 (count (:recipes index))))
     (is (= index (catalog/read-catalogs locations)))
-    (is (= #{(System.IO.Path/GetFullPath
-               (System.IO.Path/Combine lab-root "recipes/catalog.edn"))}
-           (set (map #(get-in % [:origin :catalog]) (:recipes index)))))
-    (is (= [:catalog/browse]
-           (mapv :id (catalog/search index {:tags #{:catalog :search}
-                                          :runtime :clojure-clr}))))
-    (is (= 2 (count (catalog/search index {:tags #{:read} :target "BROWSER"}))))
-    (is (= [:host/container-list]
-           (mapv :id (catalog/search index {:description "一覧"}))))
-    (is (= 1 (count (catalog/search index {:tags #{:read :observation}
-                                          :runtime :clojurescript}))))
+    (is (= #{(System.IO.Path/GetFullPath (System.IO.Path/Combine lab-root "recipes/catalog.edn"))} (set (map #(get-in % [:origin :catalog]) (:recipes index)))))
+    (is (= [:catalog/browse] (mapv :id (catalog/search index {:tags #{:catalog :search} :runtime :clojure-clr}))))
+    (is (= 3 (count (catalog/search index {:tags #{:read} :target "BROWSER"}))))
+    (is (= [:host/container-list] (mapv :id (catalog/search index {:description "一覧"}))))
+    (is (= 2 (count (catalog/search index {:tags #{:read :observation} :runtime :clojurescript}))))
+    (is (= [:clr-star/notify :clr-star/notice-observation :clr-star/capture-notice :clr-star/export-observations] (mapv :id (catalog/search index {:tags #{:clr-star}}))))
+    (is (= [:clr-star/notice-observation] (mapv :id (catalog/search index {:tags #{:clr-star :resume} :runtime :multi-repl}))))
+    (is (= "app-projects/clr-star-bridge/browser/OBSERVATION.md" (get-in (catalog/references index ["wslc-clr-lab" :clr-star/notice-observation]) [:references :example :path])))
     (is (empty? (catalog/search index {:target "no-such-target"})))
     (doseq [recipe (:recipes index)]
       (let [refs (catalog/references index (:key recipe))]
@@ -37,18 +34,16 @@
   (let [missing (assoc (first locations) :catalog "recipes/not-present.edn")
         partial (catalog/read-catalogs [(first locations) missing])
         collision (catalog/read-catalogs [(first locations) (first locations)])
-        other-repo (catalog/read-catalogs [(first locations)
-                                         (assoc (first locations) :repository "another-repo")])]
+        other-repo (catalog/read-catalogs [(first locations) (assoc (first locations) :repository "another-repo")])]
     (is (not (:ok? partial)))
-    (is (= 5 (count (:recipes partial))))
+    (is (= 11 (count (:recipes partial))))
     (is (= :read-failed (get-in partial [:errors 0 :reason])))
     (is (= missing (get-in partial [:errors 0 :location])))
     (is (not (:ok? collision)))
     (is (empty? (:recipes collision)))
-    (is (= :id-collision (:reason (catalog/references collision
-                                                    ["wslc-clr-lab" :host/prerequisites]))))
+    (is (= :id-collision (:reason (catalog/references collision ["wslc-clr-lab" :host/prerequisites]))))
     (is (:ok? other-repo))
-    (is (= 10 (count (:recipes other-repo))))))
+    (is (= 22 (count (:recipes other-repo))))))
 
 (deftest split-explicit-locations
   (let [relative (str ".local/recipe-catalog-split-" (System.Guid/NewGuid))
@@ -66,7 +61,7 @@
                           ["first.edn" "second.edn"]))
             default (catalog/read-lab-catalog)]
         (is (:ok? index))
-        (is (= 5 (count (:recipes index))))
+        (is (= 11 (count (:recipes index))))
         (is (= (set (map :key (:recipes default))) (set (map :key (:recipes index)))))
         (is (= 2 (count (set (map #(get-in % [:origin :catalog]) (:recipes index)))))))
       (finally
@@ -108,13 +103,24 @@
           (System.IO.Directory/SetCurrentDirectory directory)
           (let [index (catalog/read-lab-catalog)]
             (is (:ok? index))
-            (is (= 5 (count (:recipes index))))
+            (is (= 11 (count (:recipes index))))
             (is (= index (catalog/read-catalogs locations))))
           (finally (System.IO.Directory/SetCurrentDirectory previous))))
       (finally
         (System.IO.File/Delete path)
         (System.IO.File/Delete marker)
         (System.IO.Directory/Delete directory)))))
+
+(deftest uncommitted-executable-recipes-are-in-catalog
+  (let [paths (set (map #(get-in % [:source :path]) (:recipes (catalog/read-lab-catalog))))
+        expected
+        ["notebooks/readiness.clj"
+         "notebooks/observation_resume.clj"
+         "app-projects/clr-star-bridge/notebooks/observations.clj"
+         "app-projects/clr-star-bridge/browser/notebooks/clr_star_browser/observation_record.cljs"
+         "app-projects/clr-star-bridge/browser/notebooks/clr_star_browser/export_observations.clj"]]
+    (doseq [path expected]
+      (is (contains? paths path) (str "Executable recipe missing from catalog: " path)))))
 
 (let [result (run-tests 'wslc-clr-lab.recipe-catalog-check)]
   (assert (zero? (+ (:fail result) (:error result))) (pr-str result))

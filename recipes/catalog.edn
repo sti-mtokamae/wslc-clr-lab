@@ -45,4 +45,58 @@
    :requires ["ルートClojureCLRの共有REPL（session clr）。このlabの目次はrecipes/catalog.edn"]
    :effect :read
    :source {:path "notebooks/recipe_catalog.clj" :locator "read-lab-catalog, search, references"}
-   :example {:path "notebooks/recipe_catalog.clj" :locator "末尾のcommentブロック / 目次の読込み・一覧・検索・参照先取得"}}]}
+   :example {:path "notebooks/recipe_catalog.clj" :locator "末尾のcommentブロック / 目次の読込み・一覧・検索・参照先取得"}}
+  {:id :clr-star/notify
+   :description "CLR Star Bridgeの通知文をCLR REPLから更新し、SSEで画面へ送る"
+   :tags #{:clr-star :notification :write}
+   :target "CLR Star Bridge / notice / CLR server and browser"
+   :runtime :clojure-clr
+   :requires ["clr-star sessionのclr-star-bridge.recipes。HTTP起動済み、画面反映には/eventsへ接続したブラウザーが必要。業務DB・WSLcは不要"]
+   :effect :write
+   :source {:path "app-projects/clr-star-bridge/notebooks/recipes.clj" :locator "clr-star-bridge.recipes/notify!, render-notice"}
+   :example {:path "app-projects/clr-star-bridge/browser/OBSERVATION.md" :locator "2. 通知前後のDOMを取得する / clr-starでnotify!"}}
+  {:id :clr-star/notice-observation
+   :description "CLR Star Bridgeの通知前後を実DOMで観察し、保存・比較して前回から再開する"
+   :tags #{:clr-star :notification :observation :record :resume}
+   :target "CLR Star Bridge / notice / browser observation records"
+   :runtime :multi-repl
+   :requires ["取得はclr-starとclr-star-browser-cljs、ファイル受渡しはclr-star-browser-clj、保存・再開はclrまたはclr-star。保存済み記録の再開にはCLRのみ。業務DB・WSLc・XTDBは不要"]
+   :effect :read-and-save
+   :source {:path "app-projects/clr-star-bridge/notebooks/observations.clj" :locator "clr-star-bridge.observations/record-observation / comment"}
+   :example {:path "app-projects/clr-star-bridge/browser/OBSERVATION.md" :locator "1〜5: 準備・取得・受渡し・保存・再開"}}
+  {:id :host/readiness
+   :description "HTTPの期待ステータスまたはPostgreSQLの接続受付を期限付きで待ち、準備完了を確認する"
+   :tags #{:host :readiness :http :postgres}
+   :target "Windows host / HTTP or PostgreSQL readiness"
+   :runtime :clojure-clr
+   :requires ["HostReadiness.csを含むルートCLR host。URL・期待ステータスまたは対象コンテナを明示する。PostgreSQL確認だけwslc.exeが必要"]
+   :effect :read-with-processes
+   :source {:path "notebooks/readiness.clj" :locator "postgres-plan, http-plan, wait-ready! / comment"}
+   :example {:path "docs/WSLC_HOST_SUPPORT.md" :locator "DB・HTTPの準備完了を待つ / CLRからの実行例"}}
+  {:id :observation/demo
+   :description "架空サンプル2件で観察の保存・再読込み・比較・レシピ参照を実演する"
+   :tags #{:observation :demo :synthetic :save :resume}
+   :target "Windows host / synthetic observation records"
+   :runtime :clojure-clr
+   :requires ["ルートCLR session。新規の保存先絶対パスを指定する。アプリ・ブラウザー・業務DB・WSLcは不要"]
+   :effect :write-files
+   :source {:path "notebooks/observation_resume.clj" :locator "save-demo!, resume-demo / comment"}
+   :example {:path "docs/OBSERVATION_RECORDS.md" :locator "架空サンプルで保存契約を確かめる"}}
+  {:id :clr-star/capture-notice
+   :description "CLR Star Bridgeの通知領域を捕捉し、実DOMの見出し・通知文を観察する"
+   :tags #{:clr-star :notification :read :observation :capture}
+   :target "CLR Star Bridge / browser / notice DOM"
+   :runtime :clojurescript
+   :requires ["clr-star-browser-cljs sessionとブラウザーREPL付きHTTPへ接続した対象ページ。通知前後は同じ対象タブで取得する"]
+   :effect :read
+   :source {:path "app-projects/clr-star-bridge/browser/notebooks/clr_star_browser/observation_record.cljs" :locator "capture-notice, read-notice / comment"}
+   :example {:path "app-projects/clr-star-bridge/browser/OBSERVATION.md" :locator "2. 通知前後のDOMを取得する"}}
+  {:id :clr-star/export-observations
+   :description "CLR Star Bridgeで取得済みの通知前後の観察を、JVMから新規EDNファイルへ書き出す"
+   :tags #{:clr-star :notification :export :save}
+   :target "CLR Star Bridge / JVM / captured browser observations"
+   :runtime :clojure-jvm
+   :requires ["clr-star-browser-clj session、取得済みのnotice-before・notice-afterを保持するブラウザーの現在のruntime ID、作成済み保存先の絶対パス"]
+   :effect :write-files
+   :source {:path "app-projects/clr-star-bridge/browser/notebooks/clr_star_browser/export_observations.clj" :locator "export! / comment"}
+   :example {:path "app-projects/clr-star-bridge/browser/OBSERVATION.md" :locator "3. JVM経由で本文をファイルへ渡す"}}]}

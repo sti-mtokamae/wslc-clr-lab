@@ -10,6 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="app-projects\**\*.cs" />
+    <Compile Remove="checks\**\*.cs" />
     <EmbeddedResource Remove="app-projects\**\*" />
     <PackageReference Include="Microsoft.WSL.Containers" Version="3.0.5" />
     <PackageReference Include="Clojure" Version="1.12.6" />

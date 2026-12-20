@@ -3,6 +3,10 @@
 別リポジトリの開発環境から利用できる、Windows側の支援パーツを育てる記録。
 共通処理の実装・確認結果はこの文書、利用先の構成・対象名・適用結果は利用先の文書に残す。
 
+探索データの保存・検索と、この支援部品をどう組み合わせて進めるかは、[探索ツールの全体計画](EXPLORATION_DATA_PLAN.md)を参照する。
+
+主な探索対象は[CLR Star Bridge](../app-projects/clr-star-bridge/README.md)で、レシピの検索・観察の保存・再開を実際に使って共通機能を育てる。その通知観察にはWSLcやDBは不要。この文書のB1・B2はWindows／WSLcを必要とする用途の支援部品で、次の共通実証先は計画CのXTDBとする。後述するPleasanterのHTTP・DB確認は、既存の適用例として扱う。
+
 ## 最初の一巡の計画
 
 到達点は、利用側の既存PowerShellの一部分を共通パーツの呼出しへ置き換え、実際の開発環境で理解・変更・再利用しやすくなることを確認すること。
@@ -33,7 +37,9 @@ CLIを実行するユーザーのsessionを使い、SDKの専用sessionは作成
 | 配置 | 責務 |
 | --- | --- |
 | [HostProcess.cs](../HostProcess.cs) | シェルを介さないWindowsプロセス実行。引数配列、終了コード、stdout／stderr、タイムアウト、所要時間 |
+| [HostReadiness.cs](../HostReadiness.cs) | PowerShellとCLRで共有するHTTP／PostgreSQLの判定、期限、再試行、対象ID固定、上限付き履歴 |
 | [scripts/invoke-host-process.ps1](../scripts/invoke-host-process.ps1) | PowerShellから同じC#実行部品を呼び、型付きの結果を返す入口 |
+| [scripts/invoke-readiness.ps1](../scripts/invoke-readiness.ps1) | REPLやlabのSDKビルドに依存しない、準備完了確認のPowerShell入口 |
 | [notebooks/wslc_cli.clj](../notebooks/wslc_cli.clj) | 実行計画・結果をClojureの値に変換し、WSLcのJSON読取りと状態確認付きexecを行う。対話用フォームもここに置く |
 | [checks/host-process.ps1](../checks/host-process.ps1) | 引数・出力・失敗・タイムアウトの検査。WSLcの資源を使わない |
 | [checks/wslc-cli.clj](../checks/wslc-cli.clj) | 実際のCLI sessionで一覧とinspectを照合する読取り検査 |
@@ -221,7 +227,9 @@ stdout／stderrは各65536文字を既定の上限として保持する。`:max-
 
 ## DB・HTTPの準備完了を待つ
 
-[notebooks/readiness.clj](../notebooks/readiness.clj) の `ns` を評価し、`comment` のロード用フォームから順番に試す。既存のルートCLR session `clr` を利用でき、今回の追加に伴う再ビルド・再起動は不要。
+[notebooks/readiness.clj](../notebooks/readiness.clj) の `ns` を評価し、`comment` のロード用フォームから順番に試す。
+2026-12-19に判定・待機を共通C#部品へ移した。`HostReadiness.cs`を含むhostが必要なので、追加前から動く共有REPLでは保持値を確認してから再ビルド・再接続する。新しくJoyrideから起動したhostではそのまま使える。
+`postgres-plan`・`http-plan`・`wait-ready!`の引数と基本の結果キーは維持し、Clojure側は計画と結果の変換だけを行う。
 
 ```clojure
 (load-file "notebooks/readiness.clj")
@@ -266,6 +274,11 @@ DBの終了コード1・2、HTTPの期待外ステータス・通信失敗・1�
 結果は試行回数と直近32件の `:observations`、`:last-check`、捨てた件数 `:dropped-observations` を保持する。
 コンテナ状態・DB接続受付・HTTP応答はそれぞれ別の観測値として読む。
 
+共通部品では`:status`に`:succeeded`・`:skipped`・`:failed`・`:timed-out`を返す。
+各確認の`:retryable?`は未準備時に再確認できる条件、`:retried?`は実際に次の確認を行ったかを表す。以前の`:retry?`はこの2項目へ置き換えた。
+成功した確認は両方false。期限切れ直前の未準備は`:retryable? true`でも`:retried? false`となる。
+期限を超えてから届いた成功応答より、全体の時間切れを優先する。最後の応答と全体の終了状態を別々に読む。
+
 ## PowerShellから共通部品を呼ぶ
 
 最初の利用先への適用は、既存の一覧表示コマンドからこの入口を選択して呼ぶ形にした。呼出し例は次のとおり。
@@ -295,6 +308,8 @@ cd C:\dev\wslc-clr-lab
 .\checks\host-process.ps1
 .\dotnet.ps1 run --no-build -- --eval '(load-file "checks/wslc-cli.clj")'
 ```
+
+WSLcコンテナを動かさない準備完了確認の検査は、後述の[共通入口B1/B2](#準備完了確認の共通入口b1b2)を使う。上のCLI検査は実際の一覧・inspectを読む別の検査。
 
 `host-process.ps1` は検査用PowerShellプロセスを起動する。
 空文字・空白・日本語・引用符・シェル記号を含む引数、両ストリーム各256KiB、終了コード7、タイムアウト、存在しない実行ファイルを確認する。
@@ -401,7 +416,7 @@ HTTPは別ターミナルで `.\checks\fixtures\readiness-http.ps1` を起動し
 
 ## 次の一巡の見通し
 
-2026-12-19、次の範囲をlab単独での共通入口・結果・検査の整備とした。利用側への追加適用は後から追随できる。実装済みの範囲とは区別し、以下は未着手の計画。
+2026-12-19、次の範囲をlab単独での共通入口・結果・検査の整備とした。利用側への追加適用は後から追随できる。下表1〜3の最初の範囲はB1/B2として実装・検査した。4〜5は未着手。
 当面の到達点は、準備完了確認をPowerShellとREPLから使い、準備中・対象停止・確認失敗・時間切れを共通の契約で読み分けること。利用側のDB待機の置換は、この到達点の完了条件にしない。
 
 本線となるEDNの保存・検索・調査再開と、支援部品整備の合流点は[探索データ計画のA〜D](EXPLORATION_DATA_PLAN.md#本線支援部品合流点)で管理する。この文書は作業列Bの詳細の正本とし、この整備をlab自身で使う適用先をWSLc上のXTDB評価Cに置く。
@@ -416,12 +431,127 @@ HTTPは別ターミナルで `.\checks\fixtures\readiness-http.ps1` を起動し
 
 最初の利用先適用の保存・確認実績は上の検査記録に残す。利用側の表示・例外変換に関する追加検査は追随時に扱い、lab側の入口整備を待たせる条件にしない。
 
-### 次の実装で先に決めること
+### 共通化で決めたことと利用側への適用判断
 
-- **PowerShellへの入口**：現在の `invoke-host-process.ps1` は単発実行だけを共有する。`readiness.clj` の待機・再試行・判定処理はPowerShellへ公開していない。小さなC#部品へ判定を移し両方から呼ぶ形を第一候補とし、二つの実装で同じ待機ロジックを維持する負担と比べて判断する。PowerShellの日常操作から共有REPLの常時起動へ依存させない。
-- **結果の読み方**：指定条件、実際の応答、全体の終了理由、最後の確認理由を揃えて見せる。成功結果に `:retry? true` が残る現在のHTTP応答は、次の入口設計で再試行条件と実際の継続状態を混同しない表現へ見直す候補。
+- **PowerShellへの入口（採用済み）**：`invoke-readiness.ps1`を追加し、`HostReadiness.cs`の判定・待機・再試行をClojureと共有する。既存の`HostProcess`を使う実行部は呼出し側で接続する。PowerShellにはREPL・lab SDK・NuGetの準備を要求しない。同じ待機処理を二つ維持する構成を避けた。
+- **結果の読み方（採用済み）**：指定条件、実際の応答、全体の終了理由、最後の確認理由を保持し、`:retryable?`と`:retried?`を分けた。成功したHTTP応答に再試行を示すtrueを残さない。
 - **利用側の既存挙動との違い（追随時）**：利用先の期限・間隔・待機省略・失敗時ログ・例外の扱いは、利用側へ適用する際に対照する。既存側がinspect失敗を再試行していても、現在のレシピは即時終了するため、置換時の判断が必要。
 - **確認の範囲**：コンテナ稼働、DB接続受付、HTTPの指定ステータス、認証や業務操作の成功を別の条件として扱う。今回の302成功は明示した応答条件を満たしたもの。
 
 公開するのは共通の契約・検査・適用の要点。対象名・接続設定・個別スクリプトの対応表・実ログは利用側で管理する。
 共通部品の受入れはlab単独の検査とXTDBでの最小適用で行い、利用側の採用完了と分ける。EDNの本線やブラウザー探索は独立して進められ、この表全体の完了を前提にはしない。
+
+## 準備完了確認の共通入口（B1/B2）
+
+`HostReadiness.cs`が検査条件の検証・HTTPとPostgreSQLの判定・対象ID固定・期限付き待機・履歴保持を担当する。
+CLIの実行は型付きdelegateで受け、通常は既存`HostProcess.Run`へ接続する。模擬検査ではdelegateだけを差し替える。
+PowerShellは`Add-Type`で同じソースを読み、ClojureCLRはhostに含めてビルドした同じ型を呼ぶ。Clojure側には待機や再試行の別実装を残していない。
+
+### PowerShellから使う
+
+```powershell
+$labRoot = 'C:\dev\wslc-clr-lab'
+$result = & "$labRoot\scripts\invoke-readiness.ps1" `
+    -Url 'http://127.0.0.1:8080/health' -ExpectedStatuses @(200) `
+    -TimeoutMs 5000 -IntervalMs 250 -ProbeTimeoutMs 1000
+$result | Select-Object Status, Ok, Reason, TimedOut, Attempts, ElapsedMs
+$result.LastCheck
+$result.Observations
+```
+
+URLは呼出し側が決める。例の8080番でサーバーを起動する処理はない。
+HTTPはリダイレクト・Cookie・既定の認証情報を使わず、応答ヘッダーまでで判定する。本文・アプリの初期化・ログインの成功は別の条件とする。
+
+PostgreSQLは`-Container`を指定すると専用の引数セットになる。
+`-DatabaseHost`・`-Port`・`-User`・`-Database`・`-Executable`で利用側の条件を渡す。
+既定値は`127.0.0.1:5432`・`postgres`・`postgres`・`wslc.exe`。指定対象をinspectし、稼働中だけ確認したIDへ`pg_isready`をexecする。
+自動起動、SQL実行、対象の選び直しは行わない。停止中は`Status = skipped`・`Reason = container-not-running`となり、execの終了コードを持たない。
+
+戻り値はC#の`ReadinessResult`。CLI起動の失敗や非ゼロ終了も失敗結果として保持し、不正な計画は実行前に例外で拒否する。
+初回の`Add-Type`の時間は`ElapsedMs`へ含めず、同じPowerShell内では読み込んだ型を再利用する。ソース更新後は新しいPowerShellで試す。
+呼出し場所はlab外でもよく、ソースの配置はスクリプト自身から解決する。PowerShell入口から共有REPLを起動しない。
+
+### 既存の結果と寿命の対応
+
+既存API全体の戻り値を一度に変更せず、意味と所有する資源を揃えて読む。
+
+| 操作 | 成功・未実行・失敗の読み方 | 期限・中止・停止対象 |
+| --- | --- | --- |
+| 単発Windows実行 | `ExitCode`と`TimedOut`。非ゼロも出力付きの結果 | 実行したWindowsクライアントとその子を回収。コンテナは停止しない |
+| 状態確認付きexec | `executed?`と`reason`で見送りを区別し、実行時はCLIの終了コードを読む | 事前inspectとexecの期限は別。CLIの取消しはサーバー処理の取消しを保証しない |
+| 状態待機 | `matched`・`timeout`・inspect失敗・対象変更を区別 | 期限付きinspectと確認間隔。対象の起動・停止はしない |
+| 末尾ログ | 取得を行ったか、CLIが成功したか、空出力かを区別 | 単発クライアントのみ。ログの削除や追従はしない |
+| ログ追従 | 処理中の`ok?`はnil。完了・失敗・明示中止を区別 | ハンドルを保持し、明示停止でクライアントを回収。コンテナは停止しない |
+| 準備完了待機 | `succeeded`・`skipped`・`failed`・`timed-out`。最後の確認理由も別に読む | 全体期限と1回の上限。inspectとexecへ残りの予算を配分。同期APIで、外部からの中止APIは今回追加していない |
+
+準備完了待機の履歴は32件までで、捨てた件数を保持する。正常・異常終了時ともHTTPのresponse/client/handlerを回収する。
+独自delegateは渡された実行期限を守る契約とする。OSのプロセス終了・出力回収等により返却が期限を超えることはあり、期限後の成功を全体成功とはしない。
+inspectのstdout全体は結果に残さず、ID・名前・状態と終了情報だけを選ぶ。実際の接続先・環境・ログは利用側で管理する。
+
+### 検査と2026-12-19の結果
+
+```powershell
+# 新しいPowerShellで実行。模擬CLIと一時HTTPのみで、WSLcは呼ばない。
+.\checks\readiness-common.ps1
+# 新しい型を含むCLR hostをビルドする。
+.\dotnet.ps1 build --no-restore
+```
+
+共有`clr`での模擬検査：
+
+```clojure
+(in-ns 'user)
+(load-file "C:/dev/wslc-clr-lab/checks/readiness-common.clj")
+(wslc-clr-lab.readiness-common-check/check!)
+```
+
+HTTPを個別に再確認する場合は、別のターミナルで`checks/fixtures/readiness-http.ps1`を起動し、表示されたURLを`checks/readiness.clj`の`http-check!`へ渡す。
+`/recover`は最初の503から200へ回復する。検査ごとのクエリ識別子で状態を分け、再実行できる形にした。
+終了後はターミナルでCtrl+C。全体のHTTP検査では遅延応答の要求が残り得るため、fixtureを再起動してから再検査する。
+`postgres-check!`は実在する稼働中・終了済み対象を引数で明示した場合だけの任意検査。検査ファイルのロードだけではどの検査も実行しない。実WSLcの追加検証は次節に記録する。
+
+- C#の模擬検査35項目が成功。停止中のexec見送り、inspect失敗・形式不備、ID固定・対象変更、exit127、実行例外、期限、履歴上限と実際の再試行、計画のsnapshot、引数検証を確認した。
+- PowerShell入口をlab外の作業フォルダーから呼び、200、本文を読まないこと、503→200、503の時間切れ、302非追従・明示受入れ、切断、遅延、実行ファイル不存在を確認した。
+- 復帰した共有Calvaの`clr`で模擬検査5テスト・77項目が成功。Clojure側の引数変換、範囲外の整数を切り詰めないこと、各結果への対応を確認した。
+- 共有CLRでも同じ一時HTTPの対照検査を実行し、`[503 200]`・`:retried? [true false]`の回復例を保持した。単発CLRプロセスでの検査も成功している。
+- ルートhostのビルドは警告・エラー0。この模擬・HTTPの検査ではWSLc CLI・コンテナ・業務DBは使わず、HTTP fixtureは検査後に回収済み。
+
+共有Calvaの入口とhostが一時的に不在となった間は単発CLRで検証し、その後利用者が接続を復帰してから共有REPLでも確認した。
+今回の部品整備中に利用側リポジトリの変更や追加適用は行っていない。次の適用先は計画CのXTDB評価とし、必要な資源と実行範囲を別に選ぶ。
+
+### 実WSLcによる追加確認（2026-12-19）
+
+利用者が「コンテナを停止し続ける必要はなく、必要なら起動してよい」と明示したため、B2を専用の一時コンテナでも確認した。
+通常ユーザーの既存CLI sessionで、ローカルの`postgres:16` imageから2件を新規作成した。実行版はPostgreSQL 16.15で、試験に使ったローカルimage IDは`sha256:275447c94b11b151decd1f29877965301d5a77032037c46de93d990f739f00a9`。
+これは当該PCの検証記録であり、可変タグ`16`やこの版を新しい環境の採用版として固定するものではない。
+
+両方とも専用の所有ラベルを付け、ネットワークは`none`、ホスト側ポートは非公開、データ領域はtmpfs、メモリー256MiB・CPU1とした。既存のホストフォルダー・volumeを接続していない。
+一方を空のPostgreSQLとして起動し、もう一方は`/bin/true`を実行して正常終了させた。認証情報は当該試験用に生成し、業務DBへの接続や業務SQLの実行は行っていない。
+
+| 実条件 | PowerShell・共有CLRで確認した結果 |
+| --- | --- |
+| PostgreSQL稼働中・5432番 | `succeeded`／`ready`、最後の確認は`accepting-connections`・終了コード0。共有CLRでは1回・955ms。再試行関連の値は両方false |
+| コンテナ終了済み | `skipped`／`container-not-running`。状態は`exited`で、起動やexecをせず、execの終了コードも返さない |
+| 同じ専用コンテナの閉じた1番ポート | `timed-out`／`timeout`。途中の`pg_isready`終了コード2を保持し、再試行後に全体期限で終わる |
+| 存在しない試験用の対象名 | `failed`／`inspection-failed`。execをせず1回で終了 |
+
+共有CLRではレシピの結果をVarに保持してassertで照合し、実際のinspectのIDとexecの対象IDの一致も確認した。
+時間に依存する試行回数は両入口で同じとは限らない。終了理由・取得した情報・未実行の区別を対照した。
+最終試行がCLIの時間切れになった場合、そのクライアントの終了コードをPostgreSQL自身の判定コードとみなさず、`timed-out?`と併せて読む。
+
+確認後は作成時のID・名前・所有ラベルを照合して今回の2件だけを停止・削除した。既存7件はID・名前・状態が検証前と一致し、検証後も全件停止中だった。
+PowerShellの結果・資源台帳・照合結果はGit対象外の`.local/readiness-wslc-*/`に残した。
+共有REPLの`wslc-clr-lab.readiness-demo`には`pg-live-ready`・`pg-stopped-ready`・`pg-unready`・`pg-missing`を残している。これらは検証時の記録であり、試験用コンテナはすでに削除済み。
+
+### 未コミット変更のレビューと再検査（2026-12-20）
+
+共通C#部品、PowerShell入口、Clojure変換、模擬・HTTP検査、ビルド対象と利用案内を、変更前の準備完了待機と照合した。
+対象IDの固定、inspectとexecの予算配分、期限後の成功の扱い、停止中の見送り、失敗理由、履歴上限、引数検証を確認した。`:retry?`の置換と、共有hostの再ビルドが必要になる変更は上記の案内に明記している。
+全体計画のB2も、準備完了待機には外部中止APIを追加していないことを明確にした。
+
+- 共有REPLのバイナリを置き換えず、別の出力先で現在のソースをビルドし、警告・エラー0。
+- 新しいPowerShellでC#模擬35項目とPowerShell入口のHTTP検査が成功。
+- 現在のソースからビルドした別CLRプロセスと共有Calvaの`clr`で、模擬5テスト・77項目が成功。
+- 共有CLRでも専用の一時HTTPに対し、200・本文非読取り・503→200・302非追従と明示受入れ・切断・遅延を再確認した。
+
+一時HTTPは停止・回収し、共有REPLは停止していない。今回、実WSLc・業務DB・利用側リポジトリの操作は行っておらず、実WSLcの結果は前節の検証記録と区別する。

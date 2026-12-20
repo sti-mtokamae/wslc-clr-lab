@@ -2,6 +2,7 @@ param([string]$PortFile)
 $ErrorActionPreference = 'Stop'
 $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
 $listener.Start()
+$recoverCounts = @{}
 try {
     $port = $listener.LocalEndpoint.Port
     if ($PortFile) { [IO.File]::WriteAllText($PortFile, [string]$port) }
@@ -18,8 +19,20 @@ try {
             $path = ($request -split ' ')[1]
             if ($path -eq '/drop') { continue }
             if ($path -eq '/slow') { Start-Sleep -Seconds 2 }
-            $status = switch ($path) { '/unavailable' { '503 Service Unavailable' }; '/redirect' { '302 Found' }; default { '200 OK' } }
-            $header = "HTTP/1.1 $status`r`nLocation: /ready`r`nContent-Length: 0`r`nConnection: close`r`n`r`n"
+            $route = ($path -split '\?', 2)[0]
+            $status = switch ($route) {
+                '/unavailable' { '503 Service Unavailable' }
+                '/redirect' { '302 Found' }
+                '/recover' {
+                    if (-not $recoverCounts.ContainsKey($path)) { $recoverCounts[$path] = 0 }
+                    $recoverCounts[$path]++
+                    if ($recoverCounts[$path] -lt 2) { '503 Service Unavailable' } else { '200 OK' }
+                }
+                default { '200 OK' }
+            }
+            # Deliberately omit this body: a readiness probe must stop at headers.
+            $length = if ($path -eq '/headers-only') { 100 } else { 0 }
+            $header = "HTTP/1.1 $status`r`nLocation: /ready`r`nContent-Length: $length`r`nConnection: close`r`n`r`n"
             $bytes = [Text.Encoding]::ASCII.GetBytes($header)
             $stream.Write($bytes, 0, $bytes.Length)
         } catch [IO.IOException] {

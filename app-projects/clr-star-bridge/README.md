@@ -5,12 +5,46 @@
 ASP.NET Core・Razor・Datastar の既存機能を使い、C# は型・非同期処理・ライブラリー間の接続を補う。
 このアプリは lab と同じ Git で管理する独立した `.csproj`。WSLc SDK は参照せず、Windows ホスト上で動く。
 
+現在のlabでは、このアプリを主な探索対象とする。通知などの処理を調べる際にレシピ検索・観察の保存・比較・再開を実際に使い、その使い勝手から汎用の探索機能を改善する。通知前後の一巡が最初の適用で、共通機能の目的と現在地は[全体計画](../../docs/EXPLORATION_DATA_PLAN.md)に置く。
+
 ```text
 ClojureCLR のレシピ
   → Razor の実行時コンパイル・HTML 生成
   → Datastar .NET SDK による SSE 配信
   → ブラウザーの通知領域を更新
 ```
+
+## レシピを探して前回の調査から再開する
+
+入口は[notebooks/observations.clj](notebooks/observations.clj)。labの共有CLR（`clr`）またはアプリの`clr-star`でロードし、冒頭の検索フォームから始める。
+このアプリも同じGitのため、説明データはlabの固定目次[recipes/catalog.edn](../../recipes/catalog.edn)で管理する。アプリ用の別目次や専用の検索処理は持たない。
+
+```clojure
+(in-ns 'user)
+(load-file "C:/dev/wslc-clr-lab/app-projects/clr-star-bridge/notebooks/observations.clj")
+(in-ns 'clr-star-bridge.observations)
+(def recipe-index (catalog/read-lab-catalog))
+(select-keys recipe-index [:ok? :errors])
+(catalog/search recipe-index {:tags #{:clr-star}})
+(catalog/references recipe-index ["wslc-clr-lab" :clr-star/notice-observation])
+```
+
+通知更新、観察・保存・比較・再開の一巡、ブラウザー取得、JVM受渡しの4件が見つかる。返った`:runtime`・`:requires`を確認し、`:source`・`:example`のファイルと`:locator`から手順を辿る。
+通知更新は`clr-star`で実行し、観察から保存までは[通知前後の実観察](browser/OBSERVATION.md)にある複数REPLを順に使う。業務DBやWSLcは使わない。
+
+前回保存した`after.edn`の絶対パスがあれば、同じCLRで次を評価する。目次検索・保存済み記録の再開にはアプリのHTTPやブラウザーは不要。
+
+```clojure
+(in-ns 'clr-star-bridge.observations)
+(def previous-observation (store/read-record "<前回の保存先の絶対パス>/after.edn"))
+(def previous-investigation (store/resume (catalog/read-lab-catalog) previous-observation))
+(:body (:observation previous-investigation))
+(get-in previous-investigation [:recipe :references])
+(:warnings previous-investigation)
+```
+
+保存した値と、このアプリの取得・保存・比較手順への参照が返る。操作は自動再実行しない。参照先は現在のチェックアウトなので、保存した対象版との未照合を示す警告も読む。
+以前の共通レシピキーで保存した記録は共通処理への参照が返り、新しくアプリ用キーで保存した記録はこのアプリの手順へ戻る。保存済みファイルの自動探索・過去のソース版への復元は行わない。
 
 ## 構成
 
