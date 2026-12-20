@@ -45,6 +45,7 @@ ClojureCLR のレシピ
 通知更新は`clr-star`で実行し、観察から保存までは[通知前後の実観察](browser/OBSERVATION.md)にある複数REPLを順に使う。業務DBやWSLcは使わない。
 
 前回保存した`after.edn`の絶対パスがあれば、同じCLRで次を評価する。目次検索・保存済み記録の再開にはアプリのHTTPやブラウザーは不要。
+clone先で続きを調べる場合は、[記録の引継ぎ手順](../../docs/OBSERVATION_RECORDS.md#clone後の開始と過去の記録の引継ぎ)に従ってEDNをこのリポジトリ内へ復元する。このアプリの実観察はlab内の`.local/observations/`に保存しており、cloneには含まれない。
 
 ```clojure
 (in-ns 'clr-star-bridge.observations)

@@ -92,6 +92,193 @@ JVM側に接続したところで止まる場合は **Calva: Select CLJS Build C
 lab 単体を開く場合は、標準の **Calva: Start a Project REPL and Connect (aka Jack-In)** と専用設定も利用できる構成。
 この標準メニューからの起動操作は未確認。横断 workspace では上記の Joyride 入口を使う。
 
+## AIからMCPで共有REPLへ接続する
+
+人がCalvaでREPLを操作する初回導入に加えて、以下を行う。AIとVS Codeは同じPC上で動く構成を扱う。
+2026-12-21に確認した構成はCalva 2.0.614、Calva Backseat Driver 0.0.45、Joyride 0.0.93、Babashka 1.12.213、stdio接続用Node.js 24.24.0。拡張の版で設定や発見方法が変わる場合は、そのPCのレジストリに生成された案内とライブ情報を優先する。
+
+### 1. 接続の役割を区別する
+
+| 入口 | 役割 |
+| --- | --- |
+| CalvaのREPL接続 | CLR／JVM／ブラウザーの実行先へ接続する。上の起動・接続手順を使う |
+| Calva Backseat Driver MCP | そのVS CodeウィンドウのCalva接続をAIへ公開する。`clojure_list_sessions`・`clojure_evaluate_code`等を使う |
+| Joyride MCP | VS Code Extension Host内のSCI ClojureScriptを評価し、エディターAPIを扱う。`joyride_evaluate_code`を使う |
+
+MCPサーバーの起動と、CalvaのREPL接続は別の操作。MCPに接続できても、REPL一覧が空なら実行先にはまだ接続していない。Joyride MCPの評価先も、アプリのCLRやページ内のClojureScriptとは異なる。
+
+### 2. 拡張と接続用ツールを準備する
+
+上の初回導入でCalva・Joyrideを配置し、Calva Backseat Driverも導入する。
+
+```powershell
+code --install-extension betterthantomorrow.calva-backseat-driver@0.0.45
+```
+
+CLI経由の発見・呼出しには、[Babashkaの導入案内](https://github.com/babashka/babashka#installation)に従ってWindows用の`bb`を用意し、`bb --version`を確認する。`bb`はこの手順の接続補助用で、アプリのCLR REPLではない。
+通常のMCPクライアントへstdio登録する場合は、Node.jsも必要。`node --version`で確認し、PATHから見つからなければ`node.exe`の絶対パスを使う。このlabのbrowser bootstrapを済ませた環境では、`browser-repl/.local/node-v24.24.0-win-x64/node.exe`も利用できる。後述の`bb mcp`呼出しはNodeのPATH設定に依存しない。
+
+### 3. 対象のVS CodeウィンドウでMCPサーバーを起動する
+
+対象のソースを開いているウィンドウで、Ctrl＋Shift＋Pから次を実行する。
+
+1. **Calva Backseat Driver: Start the MCP socket server**
+2. **Joyride: Start MCP Server**
+
+Joyrideの**Run User Script**はレシピ用REPLの起動・接続、**Start MCP Server**はAI向け入口の起動で、役割が異なる。
+サーバー起動時に、その拡張がユーザーフォルダーへ接続用wrapperとレジストリを生成する。通常のレジストリは`~/.config/vscode-mcp/registry`にある。cloneからこのフォルダーをコピーする手順にはしない。
+
+PowerShellからライブ情報を取得する。
+
+```powershell
+$registryHome = Join-Path $HOME '.config/vscode-mcp/registry'
+Push-Location -LiteralPath $registryHome -ErrorAction Stop
+try {
+    bb list --all
+    $liveServers = @(bb list --all --json | ConvertFrom-Json)
+    $liveServers | Select-Object serverName, windowId, appId, workspaceRoot
+} finally {
+    Pop-Location
+}
+```
+
+`serverName`が`calva-backseat-driver`と`joyride`の行を確認する。`workspaceRoot`等から対象ウィンドウを選び、その`windowId`を控える。`C:\dev`を開いている場合、ここにはlabのパスではなく`C:\dev`が表示される。ウィンドウと、その中にある各REPLのproject rootを分けて確認する。
+window ID・数値ポート・port file名を別PCや別ウィンドウから流用しない。再起動後は再発見する。
+
+レジストリ内の`README.md`・`AGENTS.md`・`bb-mcp.md`が、その版の接続案内。ここは拡張が再生成するため、自作スクリプトや手編集する設定を置かない。
+
+### 4. AIのMCPクライアントへ登録する場合
+
+`$liveServers`の選択した行にある`mcp.wrapperPath`・`mcp.portFilePath`・`mcp.host`を使う。Nodeのstdioプロセスをクライアントに登録し、wrapperがVS Code内のソケットへ接続する。ソケットの`host:port`をHTTP URLとして登録する方式ではない。
+
+VS Codeの外で動くクライアント用の設定例。`command`と`args`の値を、そのPCで確認した絶対パス・ライブ情報へ置き換える。外側の設定形式や登録操作は利用クライアントに合わせる。
+
+```json
+{
+  "mcpServers": {
+    "calva-backseat-driver": {
+      "command": "<node.exeの絶対パス>",
+      "args": ["<CalvaのwrapperPath>", "<CalvaのportFilePath>", "127.0.0.1"]
+    },
+    "joyride": {
+      "command": "<node.exeの絶対パス>",
+      "args": ["<JoyrideのwrapperPath>", "<JoyrideのportFilePath>", "127.0.0.1"]
+    }
+  }
+}
+```
+
+同じVS Codeウィンドウ内で動くクライアントでは、レジストリの案内に従い、`args`を`["<wrapperPath>"]`だけにすると現在のウィンドウを解決できる。外部プロセスから接続する場合は上の明示指定を使う。
+AIクライアントで接続後、Calva側の`clojure_list_sessions`とJoyride側の`joyride_evaluate_code`が見えることを確認する。ユーザーごとの絶対パスを含む登録情報は、新PCで生成し直すユーザー設定として扱う。
+
+### 5. CLIだけで接続と評価を確認する場合
+
+MCPコネクターが使えない環境でも、レジストリに付属する`bb mcp`で同じサーバーを呼べる。以下はPowerShellの例。まずレジストリへ移動し、選んだwindow IDを指定する。
+
+```powershell
+Set-Location -LiteralPath $registryHome
+$windowId = '<bb list --allで選んだwindowId>'
+bb mcp --readme --server-name calva-backseat-driver --window-id $windowId
+bb mcp --readme --server-name joyride --window-id $windowId
+```
+
+AIは初回に`--readme`の案内を読み、必要な公開スキルと実スキーマを取得する。
+
+```powershell
+bb mcp resources/read --server-name calva-backseat-driver --window-id $windowId --uri skill://backseat-driver/SKILL.md
+bb mcp resources/read --server-name joyride --window-id $windowId --uri skill://joyride/SKILL.md
+bb mcp --readme-tool clojure_evaluate_code --server-name calva-backseat-driver --window-id $windowId
+bb mcp --readme-tool joyride_evaluate_code --server-name joyride --window-id $windowId
+bb mcp tools/call --server-name calva-backseat-driver --window-id $windowId --name clojure_list_sessions
+```
+
+一覧の`projectRoot`・`replSessionKey`を確認してから評価する。以下の`clr-star`は、このlabのアプリへ接続済みの場合の例で、一覧にないsession名を推測して使わない。
+
+```powershell
+$evaluation = @{
+    code = '(+ 1 2)'
+    namespace = 'user'
+    replSessionKey = 'clr-star'
+    who = 'mcp-setup-check'
+    description = '共有REPLへの接続確認'
+}
+$evaluation | ConvertTo-Json -Compress |
+    bb mcp tools/call --server-name calva-backseat-driver --window-id $windowId --name clojure_evaluate_code --args -
+```
+
+Joyride側も確認する。
+
+```powershell
+@{code='(+ 1 2)'; namespace='user'; who='mcp-setup-check'; awaitResult=$true} |
+    ConvertTo-Json -Compress |
+    bb mcp tools/call --server-name joyride --window-id $windowId --name joyride_evaluate_code --args -
+```
+
+両方で評価結果`3`が返れば、Calva経由のアプリ評価とJoyride経由のExtension Host評価を確認できる。`bb mcp`の外側の`ok: true`だけで判断せず、`result`内のツールの`isError`、評価結果、`error`・`stderr`も読む。返った`content`のtextがJSON文字列である場合は、その内側も読む。
+ブラウザーの評価へ進む際は、改めて`clojure_list_sessions`でbuild・runtimeを取得し、必要なら現在の`targetRuntimeId`を指定する。
+
+### 6. PowerShell補助スクリプトを組み立てる
+
+作業中の`.local/calva.ps1`・`.local/joyride.ps1`は、そのPCのNodeとwrapper・port fileの位置を埋め込んだ臨時の呼出し口だった。以下の関数を自分の補助`.ps1`へ保存してdot-sourceすれば、同じ用途を再構成できる。サーバーへの接続処理は`bb mcp`へ任せるため、独自の`calva-mcp.mjs`を再作成する必要はない。
+
+```powershell
+function Invoke-EditorMcp {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][ValidateSet('calva-backseat-driver', 'joyride')][string]$ServerName,
+        [Parameter(Mandatory)][string]$WindowId,
+        [Parameter(Mandatory)][string]$ToolName,
+        [hashtable]$ToolArguments = @{}
+    )
+    Get-Command bb -ErrorAction Stop | Out-Null
+    $registryHome = Join-Path $HOME '.config/vscode-mcp/registry'
+    Push-Location -LiteralPath $registryHome -ErrorAction Stop
+    try {
+        $argumentsJson = ConvertTo-Json -InputObject $ToolArguments -Depth 20 -Compress
+        $responseLines = $argumentsJson |
+            bb mcp tools/call --server-name $ServerName --window-id $WindowId --name $ToolName --args -
+        $mcpExitCode = $LASTEXITCODE
+        $responseText = $responseLines -join [Environment]::NewLine
+        $envelope = $responseText | ConvertFrom-Json -ErrorAction Stop
+        if ($mcpExitCode -ne 0 -or -not $envelope.ok) { throw $responseText }
+        $envelope
+    } finally {
+        Pop-Location
+    }
+}
+```
+
+関数のブロックをPowerShellで評価するか、例えば`C:/dev/wslc-clr-lab/.local/editor-mcp.ps1`へ保存し、`. 'C:/dev/wslc-clr-lab/.local/editor-mcp.ps1'`でdot-sourceする。保存しただけでは関数は呼出し元に定義されない。
+その後は任意の作業フォルダーから次のように使える。`$windowId`は手順3で再発見した値を使う。
+
+```powershell
+Invoke-EditorMcp -ServerName calva-backseat-driver -WindowId $windowId -ToolName clojure_list_sessions
+Invoke-EditorMcp -ServerName calva-backseat-driver -WindowId $windowId -ToolName clojure_evaluate_code -ToolArguments $evaluation
+Invoke-EditorMcp -ServerName joyride -WindowId $windowId -ToolName joyride_evaluate_code -ToolArguments @{
+    code='(+ 1 2)'; namespace='user'; who='mcp-setup-check'; awaitResult=$true
+}
+```
+
+既存のJSON要求ファイルを使うなら、`Get-Content -Raw <要求ファイル> | ConvertFrom-Json -AsHashtable`で読み、`name`を`ToolName`、`arguments`を`ToolArguments`へ渡す。このJSONの形は`{"name":"clojure_list_sessions","arguments":{}}`。
+`$registryHome`・wrapper・port fileは拡張が生成するユーザー側の情報、`.local`の補助スクリプトはこの手順から再作成できる作業用ファイル、観察EDNは各リポジトリが保管する正本として区別する。
+
+### つまずいた場合
+
+| 状態 | 確認すること |
+| --- | --- |
+| レジストリがない、サーバーが一覧に出ない | 対象ウィンドウの拡張の有効化とMCP起動を確認する。`calva-backseat-driver.enableMcpRegistry`・`joyride.mcp.enableRegistry`が無効なら、設定を確認してMCPを再起動する |
+| `bb`がない | Babashkaを導入する。既にstdio接続済みなら、そのクライアントのMCPツールから同じ確認ができる |
+| `bb mcp`がない | そのPCのレジストリのREADMEと拡張の版を確認する。生成されたレジストリを手で書き換えて補わない |
+| `unknown-id`・`window-gone` | `bb list --all`で再発見し、対象ウィンドウとサーバーの起動状態を確認する |
+| `node`を起動できない | stdio登録の`command`を実在する`node.exe`の絶対パスへ直す。CLI確認は`bb mcp`でも行える |
+| REPL一覧が空 | MCP接続とREPL接続を分け、上の手順でCalvaを対象hostへ接続する |
+| 評価ツールが公開されていない | `calva-backseat-driver.enableMcpReplEvaluation`の設定と、実際の`tools/list`を確認する |
+| ブラウザーruntimeが0件 | 対象HTTP・browser build・対象ページの読込みを確認する。MCP起動だけではブラウザーruntimeは生成されない |
+| レジストリ読取りやローカル接続が拒否される | AI実行環境のファイル／ローカル接続権限を確認する。ポートの推測や別ウィンドウへの切替えで補わない |
+| 呼出しが`ok: true`でも結果がエラー | 外側はMCP応答の受信結果。内側のツールエラーを確認し、接続成功と処理成功を分ける |
+
+2026-12-21、既存の`.local/calva.ps1`等を使わず、ライブ発見・両サーバーの案内とスキーマ取得・CalvaのREPL一覧・両評価結果`3`を確認した。文書の関数からも同じ結果を取得し、不明なwindow IDの拒否と、成功・失敗後の作業フォルダー復帰を確認した。Node stdio経路でも両サーバーの初期化・ツール一覧取得が成功した。これは現在のPCでの再接続確認で、新PCへの拡張の新規導入やAIクライアントへの登録操作そのものを検証したものではない。
+
 ## 終了と端末の片付け
 
 Calva の接続解除だけでは host や shadow-cljs は終了しない。
@@ -151,10 +338,11 @@ ClojureCLR 側の `clojure.tools.nrepl` は 0.1.0-alpha2。この版の host 名
 listener 停止後もクライアントの future が残るため、専用 host 側でプロセス終了まで完結させる。
 内部 API を使うアダプターなので、パッケージ更新時は再検証する。接続保持中の終了・再起動は [checks/nrepl-lifecycle.ps1](../checks/nrepl-lifecycle.ps1) で検査できる。
 
-AI の REPL 評価は Calva Backseat Driver MCP、エディター操作は Joyride MCP を使う。両者は別サーバーで、手動の Calva 利用に MCP は不要。
+AIのREPL評価とエディター操作の準備・接続確認・補助スクリプトの再構成は、[AIからMCPで共有REPLへ接続する](#aiからmcpで共有replへ接続する)を参照する。手動のCalva利用にMCPは不要。
 
 ## 参考
 
 - [Calva の custom 接続・Jack-in](https://calva.io/connect-sequences/)
 - [Calva + ClojureCLR starter](https://github.com/PEZ/clojure-clr-starter)
 - [CLR nREPL](https://github.com/clojure/clr.tools.nrepl)
+- [Backseat DriverのMCP構成](https://github.com/BetterThanTomorrow/calva-backseat-driver/blob/master/MCP-CONFIGURATION.md)（実際のwrapper・port fileは、その版のライブレジストリで確認する）

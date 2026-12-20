@@ -52,6 +52,7 @@ notice-before
 ## 3. JVM経由で本文をファイルへ渡す
 
 PowerShellで実行ごとに新しい保存先を作り、その絶対パスを控える。
+このアプリはlabと同じGitリポジトリのため、以下は対象リポジトリ内の保存先になる。別リポジトリのアプリで使う場合は、そのリポジトリ内に保存する。
 
 ```powershell
 $runDirectory = Join-Path C:/dev/wslc-clr-lab/.local/observations ([guid]::NewGuid().ToString())
@@ -86,6 +87,7 @@ commitは`git rev-parse HEAD`で確認し、変更がある場合は`:worktree :
 
 ## 5. 保存したファイルから再開する
 
+新しくcloneした環境では、過去の実観察EDNは含まれない。[観察記録の引継ぎ手順](../../../docs/OBSERVATION_RECORDS.md#clone後の開始と過去の記録の引継ぎ)で`before.edn`・`after.edn`を対象リポジトリ内へ復元し、その復元先を`data-directory`に指定する。
 ブラウザーやshadow-cljsを起動し直す必要はない。CLRで次を評価する。
 
 ```clojure

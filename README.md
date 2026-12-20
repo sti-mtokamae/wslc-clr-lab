@@ -89,7 +89,10 @@ XTDBの利用経路はこれから実装する。[計画と次の着手点](docs
 | 探索ツールの全体計画・現在地・次の作業を知る | [探索ツールの全体計画](docs/EXPLORATION_DATA_PLAN.md) |
 | 主な題材で検索→操作・観察→保存→再開を一巡する | [CLR Star Bridgeの探索入口](app-projects/clr-star-bridge/README.md#レシピを探して前回の調査から再開する) → [通知前後の実観察](app-projects/clr-star-bridge/browser/OBSERVATION.md) |
 | 登録されたレシピを一覧・検索して使う | [recipe_catalog.cljのcommentブロック](notebooks/recipe_catalog.clj) → [操作手順と結果の例](docs/RECIPE_CATALOG.md) |
+| 観察記録の形式・保存・比較・再開を知る | [観察を保存・比較して再開する](docs/OBSERVATION_RECORDS.md) |
+| clone先で過去の観察記録を引き継ぐ | [観察記録の引継ぎ手順](docs/OBSERVATION_RECORDS.md#clone後の開始と過去の記録の引継ぎ) |
 | Webからレシピを検索してコードと手順を確認する | [CLR Star BridgeのWeb目次](app-projects/clr-star-bridge/README.md#webで探す) |
+| AIを共有REPLへ接続し、MCP呼出し用の補助を準備する | [Calva・Joyride MCPの導入と接続確認](docs/CALVA_CLR.md#aiからmcpで共有replへ接続する) |
 | 既存の .NET アプリを観察・操作する | [Pleasanter lab](app-projects/pleasanter-lab/README.md) → [Pleasanter browser](app-projects/pleasanter-lab/browser/README.md) |
 | Pleasanter の調査結果と再確認レシピを読む | [業務作成・保存・表示の調査](app-projects/pleasanter-lab/INVESTIGATION.md) |
 | Razor／Datastar で Web を組み立てる | [CLR Star Bridge](app-projects/clr-star-bridge/README.md) |
@@ -202,7 +205,9 @@ nREPL の終了・再起動だけを検査する場合は次を使う。専用�
 
 ## ローカルデータと再作成
 
-| Git 対象外のデータ | 再作成方法 |
+cloneで戻るのはGit管理された定義・コード・文書で、Git対象外の`.local/`は含まれない。依存やビルド出力の再作成と、過去の観察記録の復元を分けて扱う。
+
+| Git 対象外のデータ | 再作成・復元方法 |
 | --- | --- |
 | `.dotnet/` | `scripts/bootstrap.ps1` |
 | `.local/jdk/` | `java.json` と `scripts/bootstrap-java.ps1` |
@@ -211,11 +216,15 @@ nREPL の終了・再起動だけを検査する場合は次を使う。専用�
 | `.local/nrepl-app/`・`.nrepl-port`・host lock | `scripts/start-nrepl.ps1` |
 | `.local/session/` の VHD・image cache | WSLc レシピまたは smoke 検査の初回実行 |
 | `.calva/` の REPL 出力 | Calva が生成。共有画面の制約は接続ガイドを参照 |
+| 対象リポジトリ内の `.local/observations/` | 実観察の正本。過去の記録は再生成できないため、別途退避したEDNから復元する |
 
 .NET の依存と解決結果は `.csproj`・`packages.lock.json`、SDK は `global.json`・bootstrap に残す。
 共用 JDK は `java.json` と bootstrap に残す。
 ブラウザー側は `shadow-cljs.edn`・`package.json`・`package-lock.json` で管理し、再開操作はそれぞれのレシピへ残す。
 `browser-repl/` とアプリ配下の生成物は各 README を参照。個人設定・認証情報は Git に含めず、共有用の `.vscode/settings.json` は含める。
+
+観察記録は探索対象のリポジトリ内に閉じて管理する。CLR Star Bridgeはlabと同じGitなので、このlab内へ保存する。別リポジトリに適用する場合は、そのリポジトリが記録の正本と引継ぎを管理する。
+初めて探索する場合は履歴が空のまま開始できる。過去の調査を続ける場合は、[観察記録のclone後の引継ぎ手順](docs/OBSERVATION_RECORDS.md#clone後の開始と過去の記録の引継ぎ)に従って記録を復元する。
 
 ## 確認範囲
 

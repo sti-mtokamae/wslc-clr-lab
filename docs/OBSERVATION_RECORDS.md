@@ -10,10 +10,51 @@
 
 ## 正本と保存先
 
+観察記録の正本は、探索対象を所有するリポジトリ内で管理する。共通部品をlabから呼んでも、別リポジトリの観察をlabの保存先へ混在させない。横断参照する場合も、正本の所有・保存・引継ぎは各リポジトリが担当する。
+CLR Star Bridgeはlabと同じGitリポジトリにあるため、この例の`wslc-clr-lab/.local/observations/`はその原則に沿う。別のGitリポジトリへ適用する際は、そのリポジトリ内の保存先を指定する。
+
 - [observations/example.edn](../observations/example.edn)：公開可能な架空サンプル2件。`:evidence :synthetic`を明示する。
 - [notebooks/observation_store.clj](../notebooks/observation_store.clj)：1記録の保存・再読込み・比較・レシピへの関連付け。
 - [notebooks/observation_resume.clj](../notebooks/observation_resume.clj)：一巡の実演。ロードだけではファイルを保存しない。
 - `.local/observations/`：実演で作る保存先。Git対象外。利用側ではそのリポジトリ内の明示した絶対パスを使う。
+
+リポジトリ内で管理することと、Gitへ含めることは別の判断。現在は実観察のEDNをGit対象外とし、共有する契約・手順・公開可能な要約を文書へ残す。観察EDNは過去の取得結果の正本であり、消して再作成できるビルドキャッシュではない。
+この配置は保存運用の原則で、現行APIが検証する保存先の条件は絶対パスであること。対象リポジトリ内に収まるかの自動検証や、保存先設定の自動発見はまだ行わない。
+
+## clone後の開始と過去の記録の引継ぎ
+
+新規cloneには、コード・目次・検査用の架空サンプル・再作成手順が含まれる。初回準備で依存と生成物を再作成した後、過去の観察がなくても目次の閲覧や新しい観察を始められる。
+過去の実観察はcloneに含まれないため、引き継ぐ場合は次の手順を追加する。
+
+1. **元のリポジトリで退避する**：引き継ぎたい実行の保存フォルダーから、完成した観察EDNをバックアップ先へコピーする。通知の例なら`before.edn`と`after.edn`を一組で保持する。バックアップも、どのリポジトリのどの実行か分かる単位で分ける。
+2. **対象版の情報を保持する**：EDNのID・取得時刻・出所・対象版・関連IDを変更しない。取得時のcommitが参照できるようにし、未コミット変更の状態を別途保存していた場合は、そのソースや補足も一緒に引き継ぐ。
+3. **clone先を準備する**：対象リポジトリをcloneし、READMEに従って必要な依存と実行環境を準備する。SDK・キャッシュ・ポートファイル等はbootstrapや起動処理で作り直す。
+4. **対象リポジトリ内へ復元する**：引継ぎ先の新しい`.local/observations/<run>/`等へEDNをコピーする。既存の記録は上書きしない。labが別リポジトリの記録の恒久保管先になる構成にはしない。
+5. **新しい絶対パスで読む**：保存済みファイルを`read-record`へ渡し、ID・取得時刻・値・関連IDを確認してから比較・再開する。CLR Star Bridgeでは[実観察ガイドの手順5](../app-projects/clr-star-bridge/browser/OBSERVATION.md#5-保存したファイルから再開する)で`data-directory`を復元先へ置き換える。再開のための`save!`再実行は不要。
+
+通知の完成した記録2件を復元するPowerShellの例。`savedRun`は、手順1で別途保持したバックアップの場所へ置き換える。
+
+```powershell
+$repositoryRoot = 'C:/dev/wslc-clr-lab'
+$savedRun = 'D:/observation-backups/wslc-clr-lab/<run>'
+$restoredRun = Join-Path $repositoryRoot ('.local/observations/' + (Split-Path -Leaf $savedRun))
+$recordNames = @('before.edn', 'after.edn')
+if (Test-Path -LiteralPath $restoredRun) { throw '復元先は新規のフォルダーを指定してください。' }
+foreach ($name in $recordNames) {
+    if (-not (Test-Path -LiteralPath (Join-Path $savedRun $name) -PathType Leaf)) {
+        throw "バックアップに記録がありません: $name"
+    }
+}
+New-Item -ItemType Directory -Path $restoredRun -ErrorAction Stop | Out-Null
+foreach ($name in $recordNames) {
+    Copy-Item -LiteralPath (Join-Path $savedRun $name) -Destination (Join-Path $restoredRun $name) -ErrorAction Stop
+}
+$restoredRun
+```
+
+この例で復元するのは完成したEDN2件。ブラウザーからの受渡し用`browser-observations.edn`は完成後の再開には不要。取得時のソース等も退避している場合は、その資料を別途引き継ぐ。
+現在の`:snapshot`は呼出し側が付ける識別ラベルで、ソース本体の自動保存ではない。取得時の未コミット変更を残していなければ、EDNの閲覧・比較はできても、その時点のプログラムの状態は復元できない。後から採取したソースを取得時のものとみなさない。
+元のEDNやバックアップがなければ、過去の観察そのものは復元できない。新たな取得は別のID・取得時刻を持つ新しい観察として扱う。退避した記録の保管先と共有範囲は、対象リポジトリ側で管理する。
 
 ## 架空サンプルで保存契約を確かめる
 
