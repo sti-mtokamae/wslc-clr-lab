@@ -1,0 +1,48 @@
+{:kind :recipe-catalog
+ :format-version 1
+ :recipes
+ [{:id :host/prerequisites
+   :description "Windowsホストの.NET・ClojureCLR・WSLc前提を確認する"
+   :tags #{:read :host :prerequisites}
+   :target "Windows host / WSLc prerequisites"
+   :runtime :clojure-clr
+   :requires ["ルートCLR hostの共有REPL。Linuxコンテナは不要"]
+   :effect :read
+   :source {:path "notebooks/connection.clj" :locator "ns user / comment"}
+   :example {:path "notebooks/connection.clj" :locator "(Lab/Probe)"}}
+  {:id :host/container-list
+   :description "WSLc CLIのコンテナ一覧を停止中の対象も含めて読む"
+   :tags #{:read :host :wslc :list}
+   :target "Windows host / WSLc CLI session"
+   :runtime :clojure-clr
+   :requires ["ルートCLR hostと呼出しユーザーのwslc.exe。コンテナ起動・業務DBは不要"]
+   :effect :read
+   :source {:path "notebooks/wslc_cli.clj" :locator "wslc-clr-lab.wslc-cli/read-containers!"}
+   :example {:path "docs/WSLC_HOST_SUPPORT.md" :locator "Calvaで試す / read-containers!"}}
+  {:id :browser/dom-read
+   :description "接続中ブラウザーのURL・タイトル・DOMテキストを読む"
+   :tags #{:read :browser :dom}
+   :target "browser / current page DOM"
+   :runtime :clojurescript
+   :requires ["共用browser-replのブラウザーsessionと接続済みページ"]
+   :effect :read
+   :source {:path "browser-repl/src/browser_repl/core.cljs" :locator "browser-repl.core/status, text, elements"}
+   :example {:path "browser-repl/notebooks/connection.cljs" :locator "comment / (browser/text \"title\")"}}
+  {:id :browser/observation
+   :description "観察対象を捕捉しページ・DOM・状態の有効性を照合して読む"
+   :tags #{:read :browser :observation}
+   :target "browser / captured observation target"
+   :runtime :clojurescript
+   :requires ["共用browser-replのブラウザーsessionと同期resolver・reader。実行例は検査用DOMを作成する"]
+   :effect :read-with-callbacks
+   :source {:path "browser-repl/src/browser_repl/observation.cljs" :locator "browser-repl.observation/capture-target, read-target"}
+   :example {:path "browser-repl/notebooks/browser_repl/observation_checks.cljs" :locator "browser-repl.observation-checks/check!"}}
+  {:id :catalog/browse
+   :description "目次からレシピを探し、コードと実行例の場所を取得する"
+   :tags #{:read :catalog :search}
+   :target "Windows host / recipe catalog"
+   :runtime :clojure-clr
+   :requires ["ルートClojureCLRの共有REPL（session clr）。このlabの目次はrecipes/catalog.edn"]
+   :effect :read
+   :source {:path "notebooks/recipe_catalog.clj" :locator "read-lab-catalog, search, references"}
+   :example {:path "notebooks/recipe_catalog.clj" :locator "末尾のcommentブロック / 目次の読込み・一覧・検索・参照先取得"}}]}

@@ -4,6 +4,9 @@ shadow-cljs の標準的な browser build を使い、既存ページの DOM・J
 開発者と AI が同じ REPL で画面の状態と既存処理を探索し、確認した操作をアプリ側のレシピに残すためのブラウザー側の道具立て。
 アプリに依存しない接続基盤と薄い DOM ヘルパーをここに置く。適用先の名前・DOM・API は共用コードに持ち込まない。
 
+登録済みのブラウザー操作レシピは、labルートの[recipes/catalog.edn](../recipes/catalog.edn)にホスト側のレシピと一緒に載せている。
+探すときは[recipe_catalog.cljのcommentブロック](../notebooks/recipe_catalog.clj)をルートCLRのREPLで評価する。見つけたブラウザー操作を実行するときに、以下の手順でブラウザー側へ接続する。[目次の使い方](../docs/RECIPE_CATALOG.md)も参照。
+
 ```text
 browser-repl/                         # 共用ツール・src/browser_repl/・単独確認ページ
   extensions/react/                   # 任意の React ブリッジと追加依存

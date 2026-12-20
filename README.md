@@ -10,12 +10,25 @@ C# は型や非同期処理などの接続を補い、再評価する操作は C
 Windows ホスト上に SDK・ツールをフォルダー配置し、Linux やコンテナが必要な用途には WSLc を使う。
 各アプリで得た操作や知見を、共用基盤とアプリ固有のレシピに分けて再利用する。
 
+## 登録済みのレシピを探して使う
+
+「コンテナ一覧を読むコードはどこにあるか」など、調査で使いたい操作を探すときは、[notebooks/recipe_catalog.clj](notebooks/recipe_catalog.clj)を開く。
+
+1. [Calvaガイド](docs/CALVA_CLR.md)に従い、ルートのClojureCLR（session `clr`）へ接続する。
+2. 開いたファイル末尾の`comment`ブロックで、ロードと`read-lab-catalog`のフォームを順に評価する。
+3. 続く一覧・検索・参照先取得のフォームで、必要なレシピの説明とコードの場所を確認する。
+4. 見つかった項目の`:runtime`・`:requires`を読み、その実行先のREPLでレシピを使う。
+
+このlabの目次は[recipes/catalog.edn](recipes/catalog.edn)の1ファイル。ホスト操作・ブラウザー操作と、目次を扱うレシピ自身の計5件を登録している。
+目次を読む操作は`clr`で行い、ブラウザーのレシピを実行するときにブラウザー側のREPLへ接続する。
+フォームと結果の具体例は[レシピを探して使う](docs/RECIPE_CATALOG.md)を参照する。
+
 ## 構成
 
 | 対象 | 役割・入口 |
 | --- | --- |
 | ルートの [WslcClrLab.csproj](WslcClrLab.csproj) | Windows の .NET から WSLc 公式 SDK を操作する host |
-| [notebooks/](notebooks/) | WSLc の前提確認・session・Linux 実行のレシピ |
+| [notebooks/](notebooks/) | 目次の検索と、WSLc の前提確認・session・Linux 実行のレシピ |
 | [browser-repl/](browser-repl/README.md) | 共用の ClojureScript／shadow-cljs 基盤。既存ページの DOM・JavaScript を REPL から操作 |
 | [app-projects/clr-star-bridge/](app-projects/clr-star-bridge/README.md) | Razor・Datastar の表示・通知処理を REPL から探索・組合せる Web 実験 |
 | [app-projects/clj-react-hack/](app-projects/clj-react-hack/README.md) | 共用 React オプションの単独実験。Provider 共有・Helix／UIx を確認 |
@@ -36,17 +49,18 @@ Windows ホスト上に SDK・ツールをフォルダー配置し、Linux や�
 兄弟リポジトリのWSLcステータス確認から共通実行部品を呼び、既存経路とのコンテナ・イメージ一覧の一致を確認済み。
 次は利用側の追随を待たず、lab単独でPowerShell／REPLの入口・結果・検査を整え、WSLc上のXTDB評価にも使う。[支援部品の次の範囲](docs/WSLC_HOST_SUPPORT.md#次の一巡の見通し)を参照。
 
-### レシピの目次と観察結果をEDNで共有する（計画）
+### レシピの目次と観察結果をEDNで共有する
 
 EDN（Extensible Data Notation）は、マップやベクター（配列に相当）などの構造を表せるテキスト形式のデータ記法。
-このlabでは、レシピの説明・前提条件・参照先をまとめた目次や、観察・解析の結果を保存し、検索・比較・調査再開に使うことを計画している。
+このlabでは、レシピの説明・前提条件・参照先をまとめた目次の読込み・検索を実装した。観察・解析の結果の保存・比較・調査再開は後続の範囲とする。
 実行するレシピ本体は、既存のClojure／ClojureScriptファイルに置く。
 
 データの正本は各リポジトリ側に保持し、labから必要なものを読み合わせる。
 共有する目次や知見はコードと一緒に管理し、観察・解析の実データは利用側の`.local/`等のGit対象外へ保存する。
 普段の検索や再開はファイルで行い、複雑な横断分析が必要なときにWSLc上のXTDBへ投入する想定。
 EDNの作業とWSLc支援部品の整備は独立して進め、両者をXTDBの起動・投入・検索・終了の評価で組み合わせる。
-共通形式・保存・検索の仕組みとXTDBの利用経路はこれから実装する。[計画と次の着手点](docs/EXPLORATION_DATA_PLAN.md)を参照。
+[レシピを探して使う](docs/RECIPE_CATALOG.md)に、統合した目次5件の読込み・一覧・検索・参照先取得と検査を置く。入口は[recipe_catalog.clj](notebooks/recipe_catalog.clj)、説明データは[recipes/catalog.edn](recipes/catalog.edn)。WindowsのClojureCLRで目次を読み、見つけたレシピは指定された実行先で使う。
+観察記録の保存・再開とXTDBの利用経路は後続の範囲とする。[計画と次の着手点](docs/EXPLORATION_DATA_PLAN.md)を参照。
 
 ## ガイドを読む順番
 
@@ -56,6 +70,7 @@ EDNの作業とWSLc支援部品の整備は独立して進め、両者をXTDBの
 
 | 目的 | 辿るガイド |
 | --- | --- |
+| 登録されたレシピを一覧・検索して使う | [recipe_catalog.cljのcommentブロック](notebooks/recipe_catalog.clj) → [操作手順と結果の例](docs/RECIPE_CATALOG.md) |
 | 既存の .NET アプリを観察・操作する | [Pleasanter lab](app-projects/pleasanter-lab/README.md) → [Pleasanter browser](app-projects/pleasanter-lab/browser/README.md) |
 | Pleasanter の調査結果と再確認レシピを読む | [業務作成・保存・表示の調査](app-projects/pleasanter-lab/INVESTIGATION.md) |
 | Razor／Datastar で Web を組み立てる | [CLR Star Bridge](app-projects/clr-star-bridge/README.md) |
