@@ -15,6 +15,10 @@
 
 ## 登録済みのレシピを探して使う
 
+Webから探す場合は、[CLR Star Bridgeを起動](app-projects/clr-star-bridge/README.md#初回準備と起動)して、トップページの「レシピの目次を開く」へ進む（標準のURLは`http://127.0.0.1:5091/recipes`）。同じ目次11件を検索し、実行環境・前提条件・ソースと手順を確認できる。HTTP起動後の閲覧にはREPL接続は不要。[Webの使い方](app-projects/clr-star-bridge/README.md#webで探す)も参照する。
+
+REPLから探す手順は次のとおり。
+
 「CLR Star Bridgeの通知を更新・観察する手順はどこにあるか」など、調査で使いたい操作を探すときは、[notebooks/recipe_catalog.clj](notebooks/recipe_catalog.clj)を開く。
 アプリの調査から始める場合は、[CLR Star Bridgeの検索・再開の入口](app-projects/clr-star-bridge/README.md#レシピを探して前回の調査から再開する)からも同じ目次を使える。
 
@@ -85,6 +89,7 @@ XTDBの利用経路はこれから実装する。[計画と次の着手点](docs
 | 探索ツールの全体計画・現在地・次の作業を知る | [探索ツールの全体計画](docs/EXPLORATION_DATA_PLAN.md) |
 | 主な題材で検索→操作・観察→保存→再開を一巡する | [CLR Star Bridgeの探索入口](app-projects/clr-star-bridge/README.md#レシピを探して前回の調査から再開する) → [通知前後の実観察](app-projects/clr-star-bridge/browser/OBSERVATION.md) |
 | 登録されたレシピを一覧・検索して使う | [recipe_catalog.cljのcommentブロック](notebooks/recipe_catalog.clj) → [操作手順と結果の例](docs/RECIPE_CATALOG.md) |
+| Webからレシピを検索してコードと手順を確認する | [CLR Star BridgeのWeb目次](app-projects/clr-star-bridge/README.md#webで探す) |
 | 既存の .NET アプリを観察・操作する | [Pleasanter lab](app-projects/pleasanter-lab/README.md) → [Pleasanter browser](app-projects/pleasanter-lab/browser/README.md) |
 | Pleasanter の調査結果と再確認レシピを読む | [業務作成・保存・表示の調査](app-projects/pleasanter-lab/INVESTIGATION.md) |
 | Razor／Datastar で Web を組み立てる | [CLR Star Bridge](app-projects/clr-star-bridge/README.md) |

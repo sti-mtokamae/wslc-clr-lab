@@ -16,8 +16,20 @@ ClojureCLR のレシピ
 
 ## レシピを探して前回の調査から再開する
 
-入口は[notebooks/observations.clj](notebooks/observations.clj)。labの共有CLR（`clr`）またはアプリの`clr-star`でロードし、冒頭の検索フォームから始める。
 このアプリも同じGitのため、説明データはlabの固定目次[recipes/catalog.edn](../../recipes/catalog.edn)で管理する。アプリ用の別目次や専用の検索処理は持たない。
+
+### Webで探す
+
+下記の準備・起動手順でHTTPを起動したら、トップページの「レシピの目次を開く」、または`http://127.0.0.1:5091/recipes`へ進む。別のHTTPポートを選んだ場合は、そのポートの`/recipes`を開く。
+通常の`Web/Start`で利用でき、目次を見るためにブラウザー用REPLやReactを起動する必要はない。
+
+説明の部分一致・タグ・実行環境を組み合わせて絞り込み、一覧からレシピを選ぶ。詳細には実行環境・前提条件・操作の範囲・ソースと実行手順の場所を表示する。VS CodeのURI handlerが登録されていれば「VS Codeで開く」から対象ファイルを開ける。絶対パスを表示して参照することもできる。
+検索ごとに`read-lab-catalog`で同じEDNを読み、既存の`search`・`references`を使う。検索URLは再読込みやブックマークに使える。HTTPが起動した後の閲覧・検索に、REPLの接続・フォーム評価は不要。
+取得したレシピは、詳細に書かれたsessionと手順に従って実行する。
+
+### REPLで探す・保存済み観察から再開する
+
+入口は[notebooks/observations.clj](notebooks/observations.clj)。labの共有CLR（`clr`）またはアプリの`clr-star`でロードし、冒頭の検索フォームから始める。
 
 ```clojure
 (in-ns 'user)
@@ -56,6 +68,7 @@ ClojureCLR のレシピ
 | [Web.cs](Web.cs) | Kestrel の起動、Clojure の処理 Var 呼出し、通知チャネルと SDK の接続 |
 | [views/](views/) | .NET のエディターでも編集できる Razor テンプレート |
 | [notebooks/recipes.clj](notebooks/recipes.clj) | HTTP 処理、表示・通知の組み立て、対話用フォーム |
+| [notebooks/catalog.clj](notebooks/catalog.clj)・[views/catalog-page.cshtml](views/catalog-page.cshtml) | 共通目次のWeb用アダプターと一覧・検索・詳細。目次や検索ロジックは複製しない |
 | [checks/smoke.clj](checks/smoke.clj) | HTTP／SSE と動的な再定義の検査 |
 | [browser/](browser/README.md) | 任意の ClojureScript REPL と React アイランド。Datastar との所有範囲を検証 |
 
@@ -82,6 +95,7 @@ cd C:\dev\wslc-clr-lab\app-projects\clr-star-bridge
 `start.ps1` は `.local/host/` へビルドし、IPv4 localhost の空きポートで nREPL を起動する。
 ポートはこのアプリの `.nrepl-port` と起動メッセージへ出力する。
 **この時点では HTTP は未起動**。接続後にレシピから起動する。
+hostはアプリの作業ディレクトリにある`notebooks/recipes.clj`を`load-file`で読み込む。関連レシピの相対位置を解決するため、上記のとおりアプリのディレクトリから起動する。
 
 ## Calva
 
@@ -130,6 +144,7 @@ Web/Connections
 レシピの map は、キーの名前を使って .NET の `ExpandoObject` へ渡す。
 テンプレートはその場でコンパイルし、同じ内容は再利用する。コンパイルに失敗した定義へは切り替えない。
 Razor 内のリテラル `@` は `@@` と書く（Datastar の `@get`・`@post`、CDN URL など）。
+起動時のClojureソースは`load-file`で読み、ソースの場所を表す`*file*`を保持する。Web目次のアダプターはその場所からlabの共通目次部品を読み込む。
 `Web` は現在の関数を固定せず Var を呼ぶため、`handle-request` の再定義も次のリクエストに反映する。
 通知データはチャネル経由で接続ごとの処理へ渡し、切断や host 停止で待ち受けを解除する。
 
@@ -157,6 +172,10 @@ cd C:\dev\wslc-clr-lab\app-projects\clr-star-bridge
 ..\..\dotnet.ps1 bin/Debug/net10.0/ClrStarBridge.dll --eval-file checks/smoke.clj
 ```
 
+この検査は専用プロセスで実行する。Web目次の検索・詳細・エラー応答と、既存の通知・SSEを確認する。最後に[checks/catalog.clj](checks/catalog.clj)の検査を呼び、共通検索との一致、表示内容のエスケープ、リクエストごとの目次再読込みも確かめる。`catalog.clj`をロードしただけでは検査は実行しない。
+
+2026-12-20、Web目次を追加。別出力先へのビルドは警告・エラー0、専用プロセスでHTTP／SSEの27項目とWeb目次の4テスト・24項目が成功した。実ブラウザーのレンダリングで通常幅・狭い幅の一覧と詳細を確認した。共有REPLと既存HTTPは停止せず、検査用HTTPは終了時に回収した。
+
 2026-12-14 に確認:
 
 - locked restore、Web／WSLc 両プロジェクトのビルドが成功。
@@ -171,6 +190,14 @@ Joyride の設定選択画面から新しい host を Jack-in する一連の UI
 
 2026-12-15、実ブラウザーで React の mount、SSE による外枠更新時の state／DOM 維持、島の削除時の effect 解放、再挿入時の state 初期化を確認した。
 操作と確認フォームは [browser ガイド](browser/README.md) に記載する。
+
+2026-12-20、Web目次を確認:
+
+- 新しいプロセスでのビルド・起動と、既存のHTTP／SSE smokeが成功。
+- 同じsmokeに、一覧11件、説明・タグ・実行環境のAND検索、詳細と検索リンクの保持、入力のHTMLエスケープを追加。不明な条件は400、不明なIDは404、目次読込み失敗は503、検索0件は200として確認。
+- 実ブラウザーで検索フォーム・詳細・再読込みによる条件保持を確認。幅1180px／390pxで横方向のはみ出しがないことと、狭い画面で詳細が先に表示されることを確認。
+- VS Codeへの参照URIと絶対パスの表示を確認。URI handler経由でエディターを開く操作は未確認。
+- 共通目次の既存テストは5件・78アサーションが成功。
 
 外部の業務 API、認証、複数サーバーへの配信は未接続。
 通知はメモリー内で、再送・永続化・低速クライアント向けの制御は未実装。

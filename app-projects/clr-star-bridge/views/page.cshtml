@@ -14,6 +14,8 @@
 <body data-init="@@get('/events', {openWhenHidden: @(Model.BrowserRepl ? "true" : "false")})">
   <h1>CLR Star Bridge</h1>
   <p>ClojureCLR / Razor / Datastar</p>
+  <nav aria-label="探索の入口"><a href="/recipes">レシピの目次を開く →</a></nav>
+  <p>操作・観察の手順を探し、実行するREPLと参照先を確認できます。</p>
   @Raw(Model.Notice)
   <button data-on:click="@@post('/notify-demo')">通知を送る</button>
   <p>REPL の notify! からも同じ領域を更新できます。</p>

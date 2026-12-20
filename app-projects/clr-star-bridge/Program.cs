@@ -15,10 +15,11 @@ internal static class Program
         try
         {
             var load = ClrClojure.var("clojure.core", "load-string");
-            load.invoke(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "notebooks", "recipes.clj")));
+            var loadFile = ClrClojure.var("clojure.core", "load-file");
+            loadFile.invoke(Path.GetFullPath(Path.Combine("notebooks", "recipes.clj")));
             if (args is ["--eval-file", var path])
             {
-                try { load.invoke(File.ReadAllText(path)); }
+                try { loadFile.invoke(Path.GetFullPath(path)); }
                 finally { Web.Stop(); }
                 return 0;
             }

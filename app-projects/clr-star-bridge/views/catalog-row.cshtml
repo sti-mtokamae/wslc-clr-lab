@@ -1,0 +1,9 @@
+<a class="recipe-card @(Model.Selected ? "is-selected" : "")" href="@Model.Href" data-recipe-id="@Model.Id" aria-current="@(Model.Selected ? "page" : "false")">
+  <div class="card-top"><code>:@Model.Id</code><span class="runtime">@Model.Runtime</span></div>
+  <p>@Model.Description</p>
+  <div class="tags">
+    @foreach (string tag in Model.Tags) {
+      <span class="tag">@tag</span>
+    }
+  </div>
+</a>
