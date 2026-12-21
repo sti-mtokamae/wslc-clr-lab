@@ -3,6 +3,8 @@
 2026-12-16、問合せ管理を題材に、公式ガイド・ソース・CLR／ブラウザー REPL・DB・画面を照合した。
 初期定義の棚卸しから、サイト作成、問合せ1件の登録、状況変更と旧版の履歴保存まで、当初の6段階の調査は完了している。
 
+ソースリンクは[公式リポジトリの検証対象commit](https://github.com/Implem/Implem.Pleasanter/tree/d54be4e20a404a2fea9a839b7649df2ff1c0f8c0)へのpermalinkを使う。ローカルでは同じ版を別cloneの `app-projects/pleasanter/` に配置する（[取得手順](README.md#ソース)）。このcloneはlabのGit管理外。
+
 ## 到達点と基準データ
 
 業務テンプレートはアプリがファイルから読み込む定義であり、業務作成時にサイト設定として DB へ保存される。
@@ -126,17 +128,17 @@ URL `/items/1/index` と、一覧の見出し・フィルターのラベルが�
 | 段階 | 参照先・対応する処理 |
 | --- | --- |
 | 実験環境の準備 | [scripts/app.ps1](scripts/app.ps1) の `init-db` が公式 `App_Data` を実行先へコピーし、CodeDefiner の `_rds` を呼ぶ |
-| 定義の読込み | [DefinitionAccessor の Initializer](../pleasanter/Implem.DefinitionAccessor/Initializer.cs) がパラメーター・定義を読む。`SetDefinitions` にテンプレート定義の読込みがある |
-| DB 構築 | [CodeDefiner の Configurator](../pleasanter/Implem.CodeDefiner/Functions/Rds/Configurator.cs) と `TablesConfigurator` が DB・スキーマ・テーブル等を構築する |
-| 初回起動 | [TenantInitializer](../pleasanter/Implem.Pleasanter/Libraries/Initializers/TenantInitializer.cs)・[UsersInitializer](../pleasanter/Implem.Pleasanter/Libraries/Initializers/UsersInitializer.cs) にテナント・管理者の初期作成処理がある |
-| テンプレート選択 | [template.js](../pleasanter/Implem.PleasanterFrontend/wwwroot/src/scripts/generals/template.js) の `$p.setTemplateData` が選択した `TemplateId` 等を設定する |
-| 作成要求 | [ItemsController](../pleasanter/Implem.Pleasanter/Controllers/ItemsController.cs) に `Templates`・`PreviewTemplate`・`CreateByTemplate` がある |
-| 定義の適用 | [SiteUtilities](../pleasanter/Implem.Pleasanter/Models/Sites/SiteUtilities.cs) の `CreateByStandardTemplate` が設定を読み、`SiteModel.Create` を呼ぶ |
-| 設定の保存 | [SiteModel](../pleasanter/Implem.Pleasanter/Models/Sites/SiteModel.cs) が `SiteSettings.RecordingJson` を保存する。列の定義は [Sites_SiteSettings.json](../pleasanter/Implem.Pleasanter/App_Data/Definitions/Definition_Column/Sites_SiteSettings.json) |
+| 定義の読込み | [DefinitionAccessor の Initializer](https://github.com/Implem/Implem.Pleasanter/blob/d54be4e20a404a2fea9a839b7649df2ff1c0f8c0/Implem.DefinitionAccessor/Initializer.cs) がパラメーター・定義を読む。`SetDefinitions` にテンプレート定義の読込みがある |
+| DB 構築 | [CodeDefiner の Configurator](https://github.com/Implem/Implem.Pleasanter/blob/d54be4e20a404a2fea9a839b7649df2ff1c0f8c0/Implem.CodeDefiner/Functions/Rds/Configurator.cs) と `TablesConfigurator` が DB・スキーマ・テーブル等を構築する |
+| 初回起動 | [TenantInitializer](https://github.com/Implem/Implem.Pleasanter/blob/d54be4e20a404a2fea9a839b7649df2ff1c0f8c0/Implem.Pleasanter/Libraries/Initializers/TenantInitializer.cs)・[UsersInitializer](https://github.com/Implem/Implem.Pleasanter/blob/d54be4e20a404a2fea9a839b7649df2ff1c0f8c0/Implem.Pleasanter/Libraries/Initializers/UsersInitializer.cs) にテナント・管理者の初期作成処理がある |
+| テンプレート選択 | [template.js](https://github.com/Implem/Implem.Pleasanter/blob/d54be4e20a404a2fea9a839b7649df2ff1c0f8c0/Implem.PleasanterFrontend/wwwroot/src/scripts/generals/template.js) の `$p.setTemplateData` が選択した `TemplateId` 等を設定する |
+| 作成要求 | [ItemsController](https://github.com/Implem/Implem.Pleasanter/blob/d54be4e20a404a2fea9a839b7649df2ff1c0f8c0/Implem.Pleasanter/Controllers/ItemsController.cs) に `Templates`・`PreviewTemplate`・`CreateByTemplate` がある |
+| 定義の適用 | [SiteUtilities](https://github.com/Implem/Implem.Pleasanter/blob/d54be4e20a404a2fea9a839b7649df2ff1c0f8c0/Implem.Pleasanter/Models/Sites/SiteUtilities.cs) の `CreateByStandardTemplate` が設定を読み、`SiteModel.Create` を呼ぶ |
+| 設定の保存 | [SiteModel](https://github.com/Implem/Implem.Pleasanter/blob/d54be4e20a404a2fea9a839b7649df2ff1c0f8c0/Implem.Pleasanter/Models/Sites/SiteModel.cs) が `SiteSettings.RecordingJson` を保存する。列の定義は [Sites_SiteSettings.json](https://github.com/Implem/Implem.Pleasanter/blob/d54be4e20a404a2fea9a839b7649df2ff1c0f8c0/Implem.Pleasanter/App_Data/Definitions/Definition_Column/Sites_SiteSettings.json) |
 
 最初の題材は **問合せ管理（Template30）**。
-[名前・分類の定義](../pleasanter/Implem.Pleasanter/App_Data/Definitions/Definition_Template/Template30.json) と
-[画面・項目の定義](../pleasanter/Implem.Pleasanter/App_Data/Definitions/Definition_Template/Template30_SiteSettingsTemplate.json) がある。
+[名前・分類の定義](https://github.com/Implem/Implem.Pleasanter/blob/d54be4e20a404a2fea9a839b7649df2ff1c0f8c0/Implem.Pleasanter/App_Data/Definitions/Definition_Template/Template30.json) と
+[画面・項目の定義](https://github.com/Implem/Implem.Pleasanter/blob/d54be4e20a404a2fea9a839b7649df2ff1c0f8c0/Implem.Pleasanter/App_Data/Definitions/Definition_Template/Template30_SiteSettingsTemplate.json) がある。
 設定には `ReferenceType: Issues`、緊急度・依頼者・対応者・問合せ種別、状況の選択肢、一覧・入力・履歴の項目が含まれる。
 実際のメニューでの表示と定義の対応も確認した（後述）。
 
@@ -247,8 +249,8 @@ cd C:\dev\wslc-clr-lab\app-projects\pleasanter-lab
 
 1. `ItemsController.CreateByTemplate` → `ItemModel.CreateByTemplate` → `SiteUtilities.CreateByTemplate`。
 2. `CreateByStandardTemplate` がテンプレートの `SiteSettingsTemplate` を `DeserializeSiteSettings` で読む。
-3. [SiteSettingsUtilities](../pleasanter/Implem.Pleasanter/Libraries/Settings/SiteSettingsUtilities.cs) が旧形式を migrate して `Init` する。
-4. [Version1_017](../pleasanter/Implem.Pleasanter/Libraries/Migrators/SiteSettings/Version1_017.cs) が旧 `EditorColumns` を新しい編集列の構造へ移す。[SiteSettings.Init](../pleasanter/Implem.Pleasanter/Libraries/Settings/SiteSettings.cs) が設定版を `1.017` にする。
+3. [SiteSettingsUtilities](https://github.com/Implem/Implem.Pleasanter/blob/d54be4e20a404a2fea9a839b7649df2ff1c0f8c0/Implem.Pleasanter/Libraries/Settings/SiteSettingsUtilities.cs) が旧形式を migrate して `Init` する。
+4. [Version1_017](https://github.com/Implem/Implem.Pleasanter/blob/d54be4e20a404a2fea9a839b7649df2ff1c0f8c0/Implem.Pleasanter/Libraries/Migrators/SiteSettings/Version1_017.cs) が旧 `EditorColumns` を新しい編集列の構造へ移す。[SiteSettings.Init](https://github.com/Implem/Implem.Pleasanter/blob/d54be4e20a404a2fea9a839b7649df2ff1c0f8c0/Implem.Pleasanter/Libraries/Settings/SiteSettings.cs) が設定版を `1.017` にする。
 5. `SiteModel.Create` が `Items`・`Sites` を保存し、`SiteSettings.RecordingJson` を設定本文に使う。続いて作成者の権限を保存する。
 
 CLR レシピの `saved-site` は、アプリ自身の DB User 接続とパラメーター付き SELECT で指定サイトを読む。
@@ -311,9 +313,9 @@ CLR レシピからアプリの DB User 接続で最新・履歴を読み、こ�
 ### ソースとの対応と再確認
 
 入口は `ItemsController.Create/Update` → `ItemModel` → `IssueUtilities.Create/Update` → `IssueModel`。
-[IssueModel.SetByFormData](../pleasanter/Implem.Pleasanter/Models/Issues/IssueModel.cs) がフォームの `Issues_Body`・`Issues_Status`・`VerUp` 等をモデルへ適用する。
+[IssueModel.SetByFormData](https://github.com/Implem/Implem.Pleasanter/blob/d54be4e20a404a2fea9a839b7649df2ff1c0f8c0/Implem.Pleasanter/Models/Issues/IssueModel.cs) がフォームの `Issues_Body`・`Issues_Status`・`VerUp` 等をモデルへ適用する。
 作成では `Items` の索引と `Issues` の本体を保存する。
-更新では [Versions.VerUp](../pleasanter/Implem.Pleasanter/Libraries/Models/Versions.cs) が版を上げるか判断し、`IssueModel.UpdateStatements` が旧行を履歴へコピーして `Ver++` を行う。
+更新では [Versions.VerUp](https://github.com/Implem/Implem.Pleasanter/blob/d54be4e20a404a2fea9a839b7649df2ff1c0f8c0/Implem.Pleasanter/Libraries/Models/Versions.cs) が版を上げるか判断し、`IssueModel.UpdateStatements` が旧行を履歴へコピーして `Ver++` を行う。
 ソースの呼出し関係を、実要求・フォーム値・保存結果に照らして確認した。全メソッドの実行トレースを取得したわけではない。
 
 保存済みデータは前述の CLR レシピ、編集画面はシナリオCで再確認できる。

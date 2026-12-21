@@ -94,7 +94,7 @@ cd C:\dev\wslc-clr-lab\app-projects\pleasanter-lab
 
 ## CodeDefiner で DB を初期化する
 
-lab の [初回準備](../../README.md#初回準備) で .NET SDK を用意してから、次を実行する。
+lab の [初回準備](../../README.md#共通の準備) で .NET SDK を用意してから、次を実行する。
 CodeDefiner は、Pleasanter 公式が提供する DB 作成・更新用のコマンドラインツール。
 Web 本体と別のプロジェクトなので、この段階では Node.js／npm は使わない。
 lab のスクリプトが実験用 DB 接続や言語・時刻設定を渡し、公式ツール本体をビルドして実行する。

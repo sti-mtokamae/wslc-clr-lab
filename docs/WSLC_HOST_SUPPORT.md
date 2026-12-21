@@ -7,6 +7,94 @@
 
 主な探索対象は[CLR Star Bridge](../app-projects/clr-star-bridge/README.md)で、レシピの検索・観察の保存・再開を実際に使って共通機能を育てる。その通知観察にはWSLcやDBは不要。この文書のB1・B2はWindows／WSLcを必要とする用途の支援部品で、次の共通実証先は計画CのXTDBとする。後述するPleasanterのHTTP・DB確認は、既存の適用例として扱う。
 
+| 目的 | 入口 |
+| --- | --- |
+| 公式SDKの専用sessionでLinuxを操作する | [ルートSDK hostの準備・実行・検査](#ルートsdk-hostの準備実行検査) |
+| 既存のWSLc CLI環境を調べる・支援部品を別環境へ適用する | [Calvaで試す](#calvaで試す)／[共通部品と検証経過](#現在地) |
+
+## ルートSDK hostの準備・実行・検査
+
+ルートCLR hostでWSLc公式SDKを使う場合の追加手順。SDKによるLinux操作は専用sessionを使い、既存CLIを扱う後続の支援部品とは区別する。目次検索・保存済み観察の再開だけなら、[WSLc不要のルートCLR host最小手順](CALVA_CLR.md#ルートclr-hostの最小準備起動接続)だけでよい。
+
+### SDK hostの準備
+
+この節のPowerShellと相対パスの基準はlabルート `C:\dev\wslc-clr-lab`。
+
+[ルートCLR hostの最小手順](CALVA_CLR.md#ルートclr-hostの最小準備起動接続)でSDK配置とlocked restoreを済ませる。以下はWSLc操作を行う場合だけ追加する。WSL/WSLcを事前に導入する（bootstrapはWSLを導入しない）。
+依存は ClojureCLR 1.12.6・WSLc SDK 3.0.5。WSLc SDK の session は、普段の `wslc` CLI の session とは別に扱う。
+
+```powershell
+.\dotnet.ps1 build --no-restore
+.\dotnet.ps1 run --no-build -- --probe
+```
+
+`--probe` は前提条件の確認。Linux container/session を使う検査は下の「検査」を参照。
+ここでのbuildは既定の出力先へ`--probe`用の実行ファイルを作る。nREPL起動スクリプトの専用出力先とは別。アプリのビルド手順は各READMEに置く。
+
+### SDK hostで対話する
+
+Calvaへの起動・接続は[ルートCLR hostの最小手順](CALVA_CLR.md#ルートclr-hostの最小準備起動接続)を使う。起動済みの`clr`があればその接続を使う。
+
+ルートの WSLc 用 session は `clr`。REPL で保持する値はそのプロセス内の状態とし、再開に必要なフォームはレシピへ残す。
+[connection.clj](../notebooks/connection.clj) で前提を確認し、[session.clj](../notebooks/session.clj) で Linux を操作する。
+`run-linux` は専用 session と一時 container を使い、終了後も結果オブジェクトを REPL へ残す。
+
+```clojure
+(load-file "notebooks/session.clj")
+(def result (wslc-clr-lab.session/run-linux "/bin/uname" "-s"))
+[(.ExitCode result) (.StandardOutput result) (.StandardError result)]
+```
+
+nREPL host の終了は、Linux 操作が返った後に `(WslcClrLab.Lab/Stop)`。
+コンソール REPL は `.\dotnet.ps1 run --no-build` で起動し、終了には `(System.Environment/Exit 0)` を使う。
+Web アプリとブラウザーの session・操作・終了方法は各 README を参照。ブラウザー側の compiler／nREPL は JVM 上で動く。
+
+### SDK hostの検査
+
+ルートの WSLc 操作用 host の正常終了・失敗終了・結果取得を検査する。container/session の起動と、初回は Alpine image の取得を行う。
+
+```powershell
+.\dotnet.ps1 run --no-build -- --eval '(load-file "checks/smoke.clj")'
+```
+
+nREPL の終了・再起動だけを検査する場合は次を使う。専用の検査用 host を起動し、Linux は起動しない。
+
+```powershell
+.\checks\nrepl-lifecycle.ps1
+```
+
+共用JDKの検査・管理は[browser-replの共用JDK管理](../browser-repl/README.md#共用-jdkの管理)を参照。
+
+### SDK hostの再作成とローカルデータ
+
+cloneで戻るのはGit管理された定義・コード・文書で、Git対象外の`.local/`は含まれない。依存やビルド出力の再作成と、過去の観察記録の復元を分けて扱う。
+
+| Git 対象外のデータ | 再作成・復元方法 |
+| --- | --- |
+| `.dotnet/` | `scripts/bootstrap.ps1` |
+| `.local/jdk/` | `java.json` と `scripts/bootstrap-java.ps1` |
+| `.local/nuget/`・`.local/dotnet-home/` | 各 `.csproj` の `restore --locked-mode` |
+| `bin/`・`obj/` | 各プロジェクトのビルド |
+| `.local/nrepl-app/`・`.nrepl-port`・host lock | `scripts/start-nrepl.ps1` |
+| `.local/session/` の VHD・image cache | WSLc レシピまたは smoke 検査の初回実行 |
+| `.calva/` の REPL 出力 | Calva が生成。共有画面の制約は接続ガイドを参照 |
+| 対象リポジトリ内の `.local/observations/` | 実観察の正本。過去の記録は再生成できないため、別途退避したEDNから復元する |
+
+.NET の依存と解決結果は `.csproj`・`packages.lock.json`、SDK は `global.json`・bootstrap に残す。
+共用 JDK は `java.json` と bootstrap に残す。
+ブラウザー側は `shadow-cljs.edn`・`package.json`・`package-lock.json` で管理し、再開操作はそれぞれのレシピへ残す。
+`browser-repl/` とアプリ配下の生成物は各 README を参照。個人設定・認証情報は Git に含めず、共有用の `.vscode/settings.json` は含める。
+
+観察EDNの所有先・退避・復元は[観察記録のclone後の引継ぎ手順](OBSERVATION_RECORDS.md#clone後の開始と過去の記録の引継ぎ)を正本とする。
+
+### SDK hostの確認範囲
+
+ルートの host は、同じ Windows・WSL 環境上の別フォルダーで、空の SDK／NuGet／VHD からの再作成と Linux 実行を確認済み。
+Calva／MCP の評価・オブジェクト保持・例外後の継続、接続保持中の host 終了と再起動も確認した。詳細は [接続ガイド](CALVA_CLR.md)。
+
+新しい PC への導入、CLI 側の既存 container の SDK 管理、異常終了時の後始末、image 取得を含む全体の timeout・キャンセルは未検証または未実装。このSDK経路の制約と、後続のCLI経路で確認した範囲を区別する。
+GUI、Roslyn/MSBuild の活用、Linux 上の .NET は今後の候補。Web 実験の確認範囲はアプリの README に置く。
+
 ## 最初の一巡の計画
 
 到達点は、利用側の既存PowerShellの一部分を共通パーツの呼出しへ置き換え、実際の開発環境で理解・変更・再利用しやすくなることを確認すること。

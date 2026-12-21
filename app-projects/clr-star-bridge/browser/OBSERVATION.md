@@ -12,14 +12,22 @@ CLR REPLから通知を更新し、ブラウザーに表示された通知文を
 | `clr-star`（ClojureCLR） | HTTPを起動し、通知を送る | [recipes.clj](../notebooks/recipes.clj) |
 | `clr-star-browser-cljs`（ブラウザー） | 実DOMの通知を取得する | [observation_record.cljs](notebooks/clr_star_browser/observation_record.cljs) |
 | `clr-star-browser-clj`（JVM） | 取得済みの本文をローカルEDNへ受け渡す | [export_observations.clj](notebooks/clr_star_browser/export_observations.clj) |
-| `clr`（labのClojureCLR） | 記録形式へ包み、保存・比較・再開する | [observations.clj](../notebooks/observations.clj) |
+| `clr-star`（アプリのClojureCLR） | 記録形式へ包み、保存・比較・再開する | [observations.clj](../notebooks/observations.clj) |
 
-最後の操作は`clr-star`でも実行できる。以下では既存のlab共有REPL `clr`を使う。各ファイルをロードしてから、`comment`内のフォームを1つずつ評価する。ロードだけでは観察や保存を実行しない。
+最後の操作はlab共有REPL `clr`でも実行できる。以下では準備したアプリの`clr-star`を使うため、別のCLR hostを起動する必要はない。各ファイルをロードしてから、`comment`内のフォームを1つずつ評価する。ロードだけでは観察や保存を実行しない。
 
 ## 1. アプリとブラウザーを準備する
 
 [ブラウザーREADMEの準備・起動](README.md#準備起動)に従い、アプリのCLR host、shadow-cljs、ブラウザーREPL付きHTTPを起動し、Calvaへ接続する。手動起動とJoyrideの起動は重ねない。
-`http://127.0.0.1:5091/`を開き、`clr-star-browser-cljs`の`browser/status`で対象URLとpage-idを確かめる。
+`http://127.0.0.1:5091/`を開き、ブラウザーsession `clr-star-browser-cljs`で次を1フォームずつ評価する。React実験のnamespaceやaliasを事前に評価する必要はない。
+
+```clojure
+(in-ns 'cljs.user)
+(require '[browser-repl.core :as browser])
+(browser/status)
+```
+
+返ったURLが対象ページで、page-idがあることを確かめてから次へ進む。
 
 新しく起動したアプリの通知欄は、見出し「通知待ち」、本文「REPL またはボタンから通知してください。」になる。既に利用中なら、その時点の表示を変更前として使ってよい。
 複数のタブがある場合は対象を選ぶ。ブラウザーのruntime IDは再接続で変わり得る。
@@ -71,15 +79,24 @@ JVM session `clr-star-browser-clj`で次を評価する。
 `export_observations.clj`の`comment`内の`export!`を、現在のruntime IDと`<保存先>/browser-observations.edn`の絶対パスに置き換えて評価する。
 これはshadow-cljsの接続済みブラウザーから`notice-before`・`notice-after`をEDN文字列として受け取り、新規ファイルへ書く。表示用の省略設定には依存せず、既存ファイルは上書きしない。保存先の親フォルダーは先に作る。
 このファイルは本文2件の受渡し用で、まだA2の完成した記録ではない。
+返った`:path`が指定した新規ファイルで、`:ids`に観察2件のIDがあれば受渡し完了。次は同じ保存先をCLRで読む。
 
 ## 4. CLRで記録として保存・比較する
 
-labの`clr`で`observations.clj`をロードし、`comment`内を評価する。
+アプリの`clr-star`で次を評価し、[observations.clj](../notebooks/observations.clj)の`comment`内にある`data-directory`以降を1フォームずつ評価する。
+
+```clojure
+(in-ns 'user)
+(load-file "C:/dev/wslc-clr-lab/app-projects/clr-star-bridge/notebooks/observations.clj")
+(in-ns 'clr-star-bridge.observations)
+```
+
 `data-directory`は上の保存先へ、`source-version`のcommitとsnapshotは観察に使ったソースの情報へ置き換える。
 commitは`git rev-parse HEAD`で確認し、変更がある場合は`:worktree :modified`と、その変更状態を区別する`:snapshot`を指定する。ソースの採取・版照合を自動実行する機能ではない。
 
 `record-observation`は実際の本文を`:body`へ入れ、`:kind :observation`・`:evidence :observed`・出所・レシピキーを加える。後の記録の`:links :previous`へ前の観察IDを関連付ける。
 `before.edn`と`after.edn`へ保存し、読み直して`compared`・`resumed`を確認する。
+`:evidence`が`:observed`、`compared`の`:status`が`:changed`で、通知文の前後差分が返ることを確認する（同じ通知文を再送した場合は差分がない）。成功したら次の手順で保存したファイルだけから再開する。
 
 新しく作る記録の`:recipe`はアプリ固有の`["wslc-clr-lab" :clr-star/notice-observation]`を使う。対象はページURLと`:target :key`の`:clr-star/notice`で区別する。
 このキーはlabの固定目次に登録されているため、再開すると保存用ソースと、この文書の準備・取得・保存・再開の手順へ戻れる。共通の取得処理は従来どおり`browser-repl.observation`を使う。
@@ -88,7 +105,7 @@ commitは`git rev-parse HEAD`で確認し、変更がある場合は`:worktree :
 ## 5. 保存したファイルから再開する
 
 新しくcloneした環境では、過去の実観察EDNは含まれない。[観察記録の引継ぎ手順](../../../docs/OBSERVATION_RECORDS.md#clone後の開始と過去の記録の引継ぎ)で`before.edn`・`after.edn`を対象リポジトリ内へ復元し、その復元先を`data-directory`に指定する。
-ブラウザーやshadow-cljsを起動し直す必要はない。CLRで次を評価する。
+ブラウザーやshadow-cljsを起動し直す必要はない。接続中の`clr-star`または`clr`で次を評価する。CLR接続がなければ[ルートCLR hostの最小手順](../../../docs/CALVA_CLR.md#ルートclr-hostの最小準備起動接続)で準備・起動・接続し、HTTPは起動しない。
 
 ```clojure
 (in-ns 'user)

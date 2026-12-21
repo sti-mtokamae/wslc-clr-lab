@@ -42,7 +42,7 @@ JDK は [java.json](../java.json) の版と SHA-256 で検証し、lab ルート
 システムへの Node.js インストールや PATH の恒久変更は行わない。
 初回 watch 時には JVM 依存を取得する。Maven cache は標準のユーザープロファイル `.m2/` を使う。
 watch・compile・stop は共用 JDK を選び、終了時に `JAVA_HOME`・`PATH` を復元する。
-JDK が未配置なら `scripts/bootstrap-java.ps1` の実行を案内する。共用 JDK の更新方法は [ルート README](../README.md#共用-jdk) を参照。
+JDK が未配置なら `scripts/bootstrap-java.ps1` の実行を案内する。共用 JDK の更新方法は [共用JDKの管理](#共用-jdkの管理) を参照。
 
 ## アプリなしで試す
 
@@ -170,6 +170,8 @@ handleにはDOM・token・関数の参照があるので、そのruntime内だ�
 
 ## 次の実験
 
+この節はブラウザー固有の改善計画。探索全体の優先順位・依存関係・次の作業の正本は[全体計画](../docs/EXPLORATION_DATA_PLAN.md)とし、保存・検索・XTDBとの関係はそちらで判断する。
+
 **画面を普通に操作しながら、Calva で探索を続け、観察結果をソース・サーバー・DBの調査へ結び付けられる状態**を目指す。
 主な題材はCLR Star Bridge。このアプリ自身で通知の操作・観察・保存・再開を使い、その調査で必要になる共通機能を育てる。対象捕捉・有効性確認・共通形式に加え、通知前後の実観察の保存・比較・別CLRプロセスからの再開まで確認済み。
 自動読込み・runtime選択補助・iframe対応・関連観察の自動探索などは残件で、以下はその改善方針を示す。現在の通知観察だけで、画面遷移・iframe・DBとの照合まで確認したとは扱わない。
@@ -250,3 +252,25 @@ Joyride の選択画面からの一連の Jack-in 操作は未検証。Java 25 �
 
 標準機能の詳細は [shadow-cljs User's Guide](https://shadow-cljs.github.io/docs/UsersGuide.html)、
 共通ランチャーは [Calva ガイド](../docs/CALVA_CLR.md) を参照。
+
+## 共用 JDKの管理
+
+以下のパス・コマンドの基準はlabルート `C:\dev\wslc-clr-lab`。
+JVM Clojure と shadow-cljs 用に、Temurin JDK 25 LTS をlabルートの `.local/jdk/temurin-<version>/` へ ZIP 配置する。
+配布版・取得先・SHA-256 は [java.json](../java.json) に固定する。PC 側の Java のインストールは不要。
+
+```powershell
+.\scripts\bootstrap-java.ps1
+.\java.ps1 -version
+```
+
+[java.ps1](../java.ps1) は指定 JDK の呼出し口。起動中だけ `JAVA_HOME` と `PATH` を設定し、終了・例外時には元へ戻す。
+別の起動スクリプトから JVM ツールを使う場合は、[共通処理](../scripts/java-runtime.ps1) の `Invoke-WithLabJava` を使う。
+shadow-cljs の起動もこの共通処理を使う。指定 JDK が未配置なら準備を案内し、PC 側の Java には切り替えない。
+
+更新前に稼働中の JVM ツールを停止する。公式配布元の版・URL・ハッシュを確認して `java.json` を更新し、bootstrap と検査を再実行する。
+新旧 JDK は別フォルダーに保持し、設定で切り替える。配置済み JDK は上書きしない。
+
+検査はlabルートで `.\checks\java-runtime.ps1` を実行する。Javaソースの実行、指定JDKの選択、環境変数の復元、未配置時の拒否を検査する。
+
+2026-12-15、ZIP配置・Javaソースの実行・環境変数の復元、shadow-cljsのJVMからの配置先・実行版の読取り、共用・Pleasanter両buildのコンパイルを確認した。

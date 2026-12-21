@@ -14,7 +14,8 @@ Webはファイルの場所と実行手順を探す入口。見つけたフォ�
 ## 最初に開くレシピ
 
 REPLの入口は [notebooks/recipe_catalog.clj](../notebooks/recipe_catalog.clj)。末尾の`comment`ブロックに、読込み・一覧・検索・参照先取得のフォームを置いている。
-READMEの「登録済みのレシピを探して使う」から、このファイルを開く。[Calvaガイド](CALVA_CLR.md)に従ってルートのClojureCLR（session `clr`）へ接続し、フォームを一つずつ評価する。
+READMEの[目的から選ぶ](../README.md#目的から選ぶ)から、このガイドへ進める。新規cloneでは[ルートCLR hostの最小準備・起動・接続](CALVA_CLR.md#ルートclr-hostの最小準備起動接続)でSDK配置・locked restore・`clr`への接続まで済ませ、下の「1. 目次を読み…」へ戻る。WSL/WSLcの導入やprobeは不要。
+既に`clr-star`へ接続していれば、そのCLRで以下のフォームを使える。目次検索のために別の`clr`を起動する必要はない。
 
 このlabの目次ファイルは **[recipes/catalog.edn](../recipes/catalog.edn) に固定**する。ホスト側・ブラウザー側の登録をこの1ファイルへまとめている。
 `read-lab-catalog`がこの場所を読むので、利用者が目次の場所を探したり、複数のファイルを組み立てたりする必要はない。

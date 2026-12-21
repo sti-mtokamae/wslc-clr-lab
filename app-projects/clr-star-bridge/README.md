@@ -20,7 +20,7 @@ ClojureCLR のレシピ
 
 ### Webで探す
 
-下記の準備・起動手順でHTTPを起動したら、トップページの「レシピの目次を開く」、または`http://127.0.0.1:5091/recipes`へ進む。別のHTTPポートを選んだ場合は、そのポートの`/recipes`を開く。
+[初回準備からHTTP・Web目次の起動まで](#初回準備と起動)を順に行い、トップページの「レシピの目次を開く」、または`http://127.0.0.1:5091/recipes`へ進む。別のHTTPポートを選んだ場合は、そのポートの`/recipes`を開く。
 通常の`Web/Start`で利用でき、目次を見るためにブラウザー用REPLやReactを起動する必要はない。
 
 説明の部分一致・タグ・実行環境を組み合わせて絞り込み、一覧からレシピを選ぶ。詳細には実行環境・前提条件・操作の範囲・ソースと実行手順の場所を表示する。VS CodeのURI handlerが登録されていれば「VS Codeで開く」から対象ファイルを開ける。絶対パスを表示して参照することもできる。
@@ -84,7 +84,7 @@ Kestrel は SDK 同梱の `.dotnet/shared/Microsoft.AspNetCore.App/10.0.16/` に
 ## 初回準備と起動
 
 Windows x64・PowerShell 7 と、lab のローカル SDK が必要。SDK が未導入なら、lab ルートで
-[`scripts/bootstrap.ps1`](../../scripts/bootstrap.ps1) を実行する。共通環境は [lab の README](../../README.md#初回準備) を参照。
+[`scripts/bootstrap.ps1`](../../scripts/bootstrap.ps1) を実行する。共通環境は [lab の README](../../README.md#共通の準備) を参照。
 このアプリの実行に WSL/WSLc は不要。NuGet とブラウザー用 Datastar の CDN 読込みにはネットワーク接続が必要。
 
 ```powershell
@@ -97,6 +97,20 @@ cd C:\dev\wslc-clr-lab\app-projects\clr-star-bridge
 ポートはこのアプリの `.nrepl-port` と起動メッセージへ出力する。
 **この時点では HTTP は未起動**。接続後にレシピから起動する。
 hostはアプリの作業ディレクトリにある`notebooks/recipes.clj`を`load-file`で読み込む。関連レシピの相対位置を解決するため、上記のとおりアプリのディレクトリから起動する。
+
+### HTTPを起動してWeb目次を開く
+
+続けて[Calvaの接続手順](#calva)で、このアプリの`clr-star`へ接続する。手動起動済みならGeneric接続を使う。namespaceと実行先を確認し、次を1フォームずつ評価する。
+
+```clojure
+(in-ns 'clr-star-bridge.recipes)
+(def url (Web/Start 5091))
+url
+```
+
+返ったURLをブラウザーで開き、トップページの「レシピの目次を開く」を選ぶ。標準では`http://127.0.0.1:5091/recipes`。一覧11件と検索フォームが表示されれば起動を確認できる。別ポートなら返ったURLの`/recipes`へ進む。
+Web目次の閲覧にはshadow-cljs・ブラウザーREPL・Reactは不要。以後は[検索・詳細の使い方](#webで探す)、通知も試す場合は[レシピで試す](#レシピで試す)へ進む。
+終了は同じnamespaceで`(Web/Stop)`（HTTPのみ）または`(App/StopHost)`（HTTPとnREPL）。詳しくは[停止](#停止)を参照。
 
 ## Calva
 
@@ -117,6 +131,7 @@ REPL 出力ファイルの共有など、Calva 共通の制約は [Calva ガイ�
 ## レシピで試す
 
 [notebooks/recipes.clj](notebooks/recipes.clj) の `comment` 内のフォームを一つずつ評価する。
+前項でHTTPを起動済みなら`Web/Start`を再評価せず、ブラウザーでトップページを開くところから続ける。
 
 ```clojure
 (in-ns 'clr-star-bridge.recipes)

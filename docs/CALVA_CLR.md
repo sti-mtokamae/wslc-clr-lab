@@ -1,7 +1,7 @@
 # Calva + ClojureCLR / ClojureScript
 
 `C:\dev` を横断 workspace として開いたまま、リポジトリ内の設定から専用 REPL を起動・接続するためのガイド。
-共用 SDK・JDK の準備は [lab の README](../README.md#初回準備) を参照。
+共用 SDK・JDK の準備は [lab の README](../README.md#共通の準備) を参照。
 アプリの起動・レシピ・DB は各アプリのガイドに置き、この文書では Calva 共通の操作を扱う。
 
 主な題材で探索を始める場合は、[CLR Star Bridgeの検索・再開の入口](../app-projects/clr-star-bridge/README.md#レシピを探して前回の調査から再開する)へ進む。通知の操作は`clr-star`、実DOMの取得は`clr-star-browser-cljs`、本文のファイル受渡しは`clr-star-browser-clj`を使う。目次検索・保存・再開は`clr`または`clr-star`で行え、保存済み記録の再開だけならブラウザーやHTTPの起動は不要。
@@ -12,7 +12,7 @@
 
 | 用途 | Joyride で選ぶ設定 | session | project root |
 | --- | --- | --- | --- |
-| WSLc 操作 | ClojureCLR (.NET host, experimental) | `clr` | `C:\dev\wslc-clr-lab` |
+| 目次検索・保存済み観察の再開・WSLc操作 | ClojureCLR (.NET host, experimental) | `clr` | `C:\dev\wslc-clr-lab` |
 | 主な探索対象のアプリ操作 | CLR Star Bridge (Razor + Datastar) | `clr-star` | `C:\dev\wslc-clr-lab\app-projects\clr-star-bridge` |
 | Pleasanter 観察・操作 | Pleasanter (ClojureCLR + Web) | `pleasanter` | `C:\dev\wslc-clr-lab\app-projects\pleasanter-lab` |
 
@@ -55,6 +55,55 @@ cd C:\dev\wslc-clr-lab
 起動コマンドやプロジェクトのパスは埋め込まず、対象 repository の [.vscode/settings.json](../.vscode/settings.json) から読む。
 既存のユーザースクリプトと内容が異なる場合は上書きしない。更新内容を確認したうえで installer の `-Force` を使う。
 
+## ルートCLR hostの最小準備・起動・接続
+
+目次検索・保存済み観察の再開に使う`clr`の開始手順。新規clone後はWindows x64・PowerShell 7と、接続用のVS Code／Calvaを使う。SDK・NuGet依存の初回取得にはネットワークが必要。
+この用途ではWSL/WSLcの導入、`--probe`、Linuxの起動は不要。hostはWSLc SDKのアセンブリーを読み込むが、通常のnREPL起動では前提確認やWSLc sessionの作成を呼ばない。JDK・Node.js・ブラウザー・HTTP・DBも不要。
+
+既に使える`clr`または`clr-star`があれば、その接続で[目次のロード](RECIPE_CATALOG.md#1-目次を読み登録されたレシピを一覧にする)や観察再開へ進む。目次検索のために両方のhostを起動しない。
+
+### 1. SDKと依存を準備する
+
+以下はlabルートで実行する。配置先が異なる場合はパスを読み替える。
+
+```powershell
+cd C:\dev\wslc-clr-lab
+.\scripts\bootstrap.ps1
+.\dotnet.ps1 restore --locked-mode
+```
+
+bootstrapは[global.json](../global.json)のSDKを`.dotnet/`へ配置する（配置済みなら版を表示して終了）。[dotnet.ps1](../dotnet.ps1)はこのSDKとlab内のNuGetキャッシュを使う。SDKの版表示とlocked restoreの正常終了を確認する。
+
+### 2. hostを起動してCalvaで接続する
+
+Calvaを用意し、次のどちらか一方を使う。Joyride経由の場合は[初回導入](#初回導入)でJoyrideと共通ランチャーも準備する。手動経路ではJoyride・共通ランチャーは不要。
+
+- **Joyrideから起動・接続**：`notebooks/recipe_catalog.clj`を開き、**Joyride: Run User Script → repository_repl.cljs → ClojureCLR (.NET host, experimental)** を選ぶ。この操作ではLinuxを起動しない。専用session名は`clr`。
+- **PowerShellから手動起動して接続**：labルートで次を実行する。起動済みなら再実行せず、Calvaの接続だけを行う。
+
+```powershell
+.\scripts\start-nrepl.ps1
+```
+
+どちらも[start-nrepl.ps1](../scripts/start-nrepl.ps1)を使い、`--no-restore`で`.local/nrepl-app/`へビルドしてから、`127.0.0.1`の空きポートでnREPLを起動する。別途のbuildコマンドは不要。起動メッセージの`nREPL server started on port ... on host 127.0.0.1`が目印で、labルートの`.nrepl-port`にもポートを出力する。
+
+手動起動ではCalvaの **Connect to a Running REPL Server in the Project** でproject rootを`C:\dev\wslc-clr-lab`、**Project Type/Connect Sequence**を **Generic**、接続先を`127.0.0.1:表示されたポート番号`にする。Generic接続ではsession名が`clj`になる場合があるため、名前だけでなくproject rootも確認する。手動起動後にJoyrideのJack-inを重ねない。
+
+接続したCLRで次を1フォームずつ評価し、`:connected`とプロセスIDが返れば接続できている。
+
+```clojure
+(in-ns 'user)
+[:connected (System.Environment/ProcessId)]
+```
+
+続けて[目次のロード・一覧](RECIPE_CATALOG.md#1-目次を読み登録されたレシピを一覧にする) → [検索・参照先取得](RECIPE_CATALOG.md#2-やりたいことから探しコードと使い方を開く)へ進む。保存済み観察を読む場合は、[引継ぎ・復元](OBSERVATION_RECORDS.md#clone後の開始と過去の記録の引継ぎ)または[CLR Star Bridgeの再開フォーム](../app-projects/clr-star-bridge/browser/OBSERVATION.md#5-保存したファイルから再開する)へ進む。
+
+### 3. 終了する
+
+このルートhostでの作業を終えるときは、同じCLR接続で`(WslcClrLab.Lab/Stop)`を評価する。nREPL・プロセスが終了し、ポートファイルを片付ける。Calvaの切断だけではhostは終了しない。人とAIが共有中なら、利用状況を確認してから終了する。`clr-star`を再利用した場合は[そのアプリの停止手順](../app-projects/clr-star-bridge/README.md#停止)に従う。
+
+WSLc操作を行うときだけ、[WSL/WSLc導入・probe・Linux操作の追加手順](WSLC_HOST_SUPPORT.md#sdk-hostの準備)へ進む。
+
 ## 普段の起動・接続
 
 1. 使う対象の初回準備を済ませる。.NET 側は各プロジェクトの locked restore、ブラウザー側は共用 browser-repl の bootstrap を使う。React を扱う場合は [React オプションの bootstrap](../browser-repl/extensions/react/README.md#準備) を使う。
@@ -73,15 +122,7 @@ REPL 出力ファイルからの起動、設定不足、別の Git ルートを�
 
 ### 手動起動と接続
 
-WSLc 操作用 host は、lab ルートで次を実行する。Web 用はアプリの README を参照。
-
-```powershell
-cd C:\dev\wslc-clr-lab
-.\scripts\start-nrepl.ps1
-```
-
-`.local/nrepl-app/` へビルドし、`127.0.0.1` の空きポートで起動する。
-ポートは project root の `.nrepl-port` と起動メッセージに出る。Calva の
+ルートhostの準備・起動・接続は[最小手順](#ルートclr-hostの最小準備起動接続)にまとめる。Web用hostの起動は各アプリのREADMEを参照。手動起動したCLR hostへの接続は、Calvaの
 **Connect to a Running REPL Server in the Project** で先に表の project root を選び、次の **Project Type/Connect Sequence** で Generic を選択し、`127.0.0.1:ポート番号` を指定する。
 
 ブラウザー用は同コマンドで先にブラウザー用の project root を選び、次に **shadow-cljs** を選ぶ。
@@ -286,7 +327,7 @@ Calva の接続解除だけでは host や shadow-cljs は終了しない。
 
 | host | 終了フォーム |
 | --- | --- |
-| WSLc 操作用 | Linux 操作が返った後に `(WslcClrLab.Lab/Stop)` |
+| ルートCLR host | `(WslcClrLab.Lab/Stop)`。Linux操作中なら、その操作が返ってから評価する |
 | Web 実験用 | `(ClrStarBridge.App/StopHost)` |
 | Pleasanter 用 | `(PleasanterLab.App/Stop)` |
 
@@ -327,6 +368,9 @@ Calva の REPL 出力ファイルはウィンドウ内で共有され、最初�
 再開したいフォームは生成された出力ファイルではなく、通常のソース・レシピに残す。
 
 ## 確認範囲と制約
+
+2026-12-21、目次検索用の最小手順を整理した。配置済みSDKのbootstrap（版表示）とlocked restore、専用出力先への`--no-restore`ビルドを実行した。独立した作業フォルダー・ポートの専用nREPLで接続・目次ロード・11件の読取り・タグ検索4件・ソース／手順の参照先・終了コード0・ポートファイルの削除を確認した。`--probe`・WSLcの操作・Linux起動は行っていない。
+起動スクリプト・host実装・Calva設定は静的に照合した。実行確認は専用プロセスへ直接`--nrepl 0`を渡す方法で、共有hostを使う`start-nrepl.ps1`の実行やCalva UIでの新しい接続操作は今回行っていない。既存SDK・NuGetキャッシュを利用しており、新規PCやWSL未導入環境での検証ではない。restore・buildは成功したが、NuGetの脆弱性情報取得は通信エラー（NU1900）のため未確認。共有REPL・既存アプリは停止・再起動していない。
 
 - WSLc 用 host：Joyride のメニューから起動・接続・評価・終了、CLR オブジェクトの保持、Linux 実行、例外後の評価継続を確認。
 - Web 用 host：手動起動と Calva API 経由の接続、`clr` との併存、MCP 評価を確認。Joyride の選択画面からの一連の Jack-in 操作は未確認。詳細はアプリの README に記載。

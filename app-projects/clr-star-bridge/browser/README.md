@@ -12,7 +12,7 @@ Reactアイランドは同じ接続基盤を使う別の実験で、通知の観
 ## 準備・起動
 
 初回は lab ルートで `.\browser-repl\extensions\react\bootstrap.ps1` を実行する。
-.NET 側の準備は [親 README](../README.md#初回準備と起動) を参照。
+.NET側は[親READMEの初回準備](../README.md#初回準備と起動)でSDK配置とlocked restoreまで済ませる。以下でCLR hostを起動し、HTTPは`Web/StartWithBrowser`を使う。
 まず、このフォルダーで browser build を起動する。
 
 ```powershell
@@ -24,6 +24,7 @@ cd C:\dev\wslc-clr-lab\app-projects\clr-star-bridge\browser
 CLR 側 session `clr-star` の namespace `clr-star-bridge.recipes` で次を評価する。
 
 ```clojure
+(in-ns 'clr-star-bridge.recipes)
 (Web/StartWithBrowser 5091 (System.IO.Path/GetFullPath "browser/.local/public"))
 ```
 
