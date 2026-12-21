@@ -18,19 +18,31 @@
 
 ## 目的から選ぶ
 
-| 目的 | 次に開く場所 |
-| --- | --- |
-| 登録済みのレシピをWebで探す | [HTTP起動から `/recipes` の表示まで](app-projects/clr-star-bridge/README.md#初回準備と起動) → [検索・詳細の使い方](docs/RECIPE_CATALOG.md#webから一覧検索詳細を見る)。HTTP起動後の閲覧にREPL接続は不要 |
-| 登録済みのレシピをREPLで探す | [目次のロード・一覧・検索・参照先取得](docs/RECIPE_CATALOG.md#最初に開くレシピ)。見つけたレシピの実行先と前提条件を確認する |
-| 保存済みの観察から再開する | [CLR Star Bridgeの再開入口](app-projects/clr-star-bridge/README.md#replで探す保存済み観察から再開する)。別環境へ移す場合は[記録の引継ぎ](docs/OBSERVATION_RECORDS.md#clone後の開始と過去の記録の引継ぎ) |
-| 別のアプリへ観察・保存を適用する | [共用ブラウザーREPL](browser-repl/README.md)・[観察記録の契約](docs/OBSERVATION_RECORDS.md)・[複数リポジトリの目次管理](docs/RECIPE_CATALOG.md#目次の管理と複数リポジトリからの読込み) |
-| 別の開発環境からWindows／WSLc支援を使う | [共通部品と利用側の責務・PowerShell／REPL入口](docs/WSLC_HOST_SUPPORT.md) |
-| 開発の現在地・依存関係・次の作業を確認する | [探索ツールの全体計画](docs/EXPLORATION_DATA_PLAN.md)。ブラウザー固有の残件は[その下位計画](browser-repl/README.md#次の実験) |
-| 人とAIを共有REPLへ接続する | [Calvaの導入・接続・終了](docs/CALVA_CLR.md)／[AIのMCP接続](docs/CALVA_CLR.md#aiからmcpで共有replへ接続する) |
-| 既存.NETアプリの定義・DB・画面を照合する | [Pleasanter lab](app-projects/pleasanter-lab/README.md) → [調査結果と再確認レシピ](app-projects/pleasanter-lab/INVESTIGATION.md)／[ブラウザー接続](app-projects/pleasanter-lab/browser/README.md) |
-| Razor／Datastarの表示・通知を組み替える | [CLR Star Bridge](app-projects/clr-star-bridge/README.md#レシピで試す) |
-| ReactをREPLで操作する | [共用Reactオプション](browser-repl/extensions/react/README.md) → [単独実験](app-projects/clj-react-hack/README.md)。Datastarとの組合せは[Reactアイランド](app-projects/clr-star-bridge/browser/README.md#2つの-repl-で試す) |
-| WSLc公式SDKでLinuxを操作する | [ルートSDK hostの準備・実行・検査](docs/WSLC_HOST_SUPPORT.md#ルートsdk-hostの準備実行検査)。既存CLIのsessionとは別に扱う |
+### 探す・記録から再開する
+
+| やりたいこと | 入口 | 補足 |
+| --- | --- | --- |
+| レシピをWebで探す | [HTTP起動から `/recipes` の表示まで](app-projects/clr-star-bridge/README.md#初回準備と起動) → [検索・詳細の使い方](docs/RECIPE_CATALOG.md#webから一覧検索詳細を見る) | HTTP起動後の閲覧にREPL接続は不要 |
+| レシピをREPLで探す | [目次のロード・一覧・検索・参照先取得](docs/RECIPE_CATALOG.md#最初に開くレシピ) | 見つけたレシピの実行先と前提条件も確認する |
+| 保存済みの観察から再開する | [CLR Star Bridgeの再開入口](app-projects/clr-star-bridge/README.md#replで探す保存済み観察から再開する)／[記録の引継ぎ](docs/OBSERVATION_RECORDS.md#clone後の開始と過去の記録の引継ぎ) | 別環境へ移す場合は引継ぎ手順へ進む |
+| 人とAIを共有REPLへ接続する | [Calvaの導入・接続・終了](docs/CALVA_CLR.md)／[AIのMCP接続](docs/CALVA_CLR.md#aiからmcpで共有replへ接続する) | |
+
+### 対象を調べる・動かす
+
+| やりたいこと | 入口 | 補足 |
+| --- | --- | --- |
+| 既存.NETアプリの定義・DB・画面を照合する | [Pleasanter lab](app-projects/pleasanter-lab/README.md) → [調査結果と再確認レシピ](app-projects/pleasanter-lab/INVESTIGATION.md)／[ブラウザー接続](app-projects/pleasanter-lab/browser/README.md) | Pleasanterへの適用例 |
+| Razor／Datastarの表示・通知を組み替える | [CLR Star Bridge](app-projects/clr-star-bridge/README.md#レシピで試す) | |
+| ReactをREPLで操作する | [共用Reactオプション](browser-repl/extensions/react/README.md) → [単独実験](app-projects/clj-react-hack/README.md)／[Reactアイランド](app-projects/clr-star-bridge/browser/README.md#2つの-repl-で試す) | Datastarとの組合せはReactアイランドへ進む |
+| WSLc公式SDKでLinuxを操作する | [ルートSDK hostの準備・実行・検査](docs/WSLC_HOST_SUPPORT.md#ルートsdk-hostの準備実行検査) | 既存CLIのsessionとは別に扱う |
+
+### ほかの対象へ広げる・開発を進める
+
+| やりたいこと | 入口 | 補足 |
+| --- | --- | --- |
+| 別のアプリへ観察・保存を適用する | [共用ブラウザーREPL](browser-repl/README.md)／[観察記録の契約](docs/OBSERVATION_RECORDS.md)／[複数リポジトリの目次管理](docs/RECIPE_CATALOG.md#目次の管理と複数リポジトリからの読込み) | |
+| 別の開発環境からWindows／WSLc支援を使う | [共通部品と利用側の責務・PowerShell／REPL入口](docs/WSLC_HOST_SUPPORT.md) | |
+| 開発の現在地・依存関係・次の作業を確認する | [探索ツールの全体計画](docs/EXPLORATION_DATA_PLAN.md)／[ブラウザー固有の残件](browser-repl/README.md#次の実験) | ブラウザー固有の残件は個別の改善計画（全体計画の下位計画）で扱う |
 
 ## 構成と共通の準備
 
