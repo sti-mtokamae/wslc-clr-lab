@@ -7,14 +7,14 @@
 
 ## まず一巡する
 
-[CLR Star Bridgeの通知観察ガイド](app-projects/clr-star-bridge/browser/OBSERVATION.md)を最初から辿る。Razor／DatastarのWebアプリをCLRとブラウザーのREPLから調べる一巡で、業務DB・WSL/WSLc・XTDBは不要。
+今回はCLR Star Bridgeの通知画面を使って、表示を変え、結果を観察し、記録から調査を再開する流れを試します。
 
-1. **準備する**：[アプリとブラウザーの準備・接続](app-projects/clr-star-bridge/browser/OBSERVATION.md#1-アプリとブラウザーを準備する)。.NET側とブラウザー側の環境を用意し、対象URLとpage-idを確認する。
-2. **通知を操作・観察する**：[通知前後のDOM取得](app-projects/clr-star-bridge/browser/OBSERVATION.md#2-通知前後のdomを取得する)。`clr-star`で通知し、`clr-star-browser-cljs`で表示の前後を読む。
-3. **保存・比較する**：[JVMからEDNへ受渡し](app-projects/clr-star-bridge/browser/OBSERVATION.md#3-jvm経由で本文をファイルへ渡す) → [CLRで記録・比較](app-projects/clr-star-bridge/browser/OBSERVATION.md#4-clrで記録として保存比較する)。本文を変えずに保存し、通知文の差分を確認する。
-4. **ファイルから再開する**：[保存済み記録の読戻し](app-projects/clr-star-bridge/browser/OBSERVATION.md#5-保存したファイルから再開する)。HTTPやブラウザーを起動せず、値・差分とレシピへの参照を確認する。
+1. **画面を開く**。アプリとブラウザーを準備します。[準備・接続](app-projects/clr-star-bridge/browser/OBSERVATION.md#1-アプリとブラウザーを準備する)
+2. **通知を変える**。変更前と変更後の表示を読み取ります。[操作・観察](app-projects/clr-star-bridge/browser/OBSERVATION.md#2-通知前後のdomを取得する)
+3. **変化を残す**。観察した結果を保存し、前後を比較します。[結果の受渡し](app-projects/clr-star-bridge/browser/OBSERVATION.md#3-jvm経由で本文をファイルへ渡す) → [保存・比較](app-projects/clr-star-bridge/browser/OBSERVATION.md#4-clrで記録として保存比較する)
+4. **記録を読み返す**。アプリを起動せず、結果と使った手順を確認します。[再開](app-projects/clr-star-bridge/browser/OBSERVATION.md#5-保存したファイルから再開する)
 
-終了は[アプリとshadow-cljsの停止](app-projects/clr-star-bridge/browser/README.md#所有範囲と終了)へ。各段階の実行場所・フォーム・成功の目印はリンク先に置く。すべての適用例を準備する必要はない。
+詳しい手順と実施結果は[通知観察の記録](app-projects/clr-star-bridge/browser/OBSERVATION.md)、終了方法は[停止](app-projects/clr-star-bridge/browser/README.md#所有範囲と終了)にあります。
 
 ## 目的から選ぶ
 
