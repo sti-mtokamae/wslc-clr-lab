@@ -46,6 +46,8 @@
 
 ## 構成と共通の準備
 
+### 構成
+
 | 場所 | 役割 |
 | --- | --- |
 | [ルートのhost](WslcClrLab.csproj)・[notebooks/](notebooks/) | Windowsの.NET／ClojureCLR hostと、目次・保存再開・WSLc操作のレシピ |
@@ -65,6 +67,8 @@ Windows x64・PowerShell 7でリポジトリを取得する。既存cloneでは�
 git clone https://github.com/sti-mtokamae/wslc-clr-lab.git C:\dev\wslc-clr-lab
 cd C:\dev\wslc-clr-lab
 ```
+
+使う機能に必要なものだけ準備します。
 
 | 使うもの | 必要な準備 |
 | --- | --- |
