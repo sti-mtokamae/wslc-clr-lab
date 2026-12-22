@@ -88,8 +88,8 @@ cloneで戻るのはGit管理された定義・コード・文書。SDK・依存
 
 ## ライセンス・参考
 
-コードと文書は [MIT License](LICENSE)。依存パッケージやimageはそれぞれのライセンスに従う。
+このlabのコードと文書は [MIT License](LICENSE)。依存パッケージやimageはそれぞれのライセンスに従う。
 
 - [WSLc公式API概要](https://learn.microsoft.com/en-us/windows/wsl/wsl-container/)
-- [WSLc公式C#サンプル](https://github.com/microsoft/WSL/tree/master/doc/samples)
+- [WSLc公式APIサンプル](https://github.com/microsoft/WSL/tree/master/doc/samples)
 - [ClojureCLRを.NETへ組み込む](https://github.com/clojure/clojure-clr/wiki/Using-ClojureCLR-in-a-C%23-project)
