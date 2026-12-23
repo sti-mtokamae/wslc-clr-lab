@@ -55,6 +55,36 @@ cd C:\dev\wslc-clr-lab
 起動コマンドやプロジェクトのパスは埋め込まず、対象 repository の [.vscode/settings.json](../.vscode/settings.json) から読む。
 既存のユーザースクリプトと内容が異なる場合は上書きしない。更新内容を確認したうえで installer の `-Force` を使う。
 
+## 親作業場へConnect用定義を導入する（任意）
+
+clone後、親フォルダーをVS Codeで開いたまま標準の **Calva: Connect to a Running REPL Server in the Project** を使う場合は、次をlabルートで実行できる。PowerShell 7.4以降とGitを使う。`$workspace`は実際に開く単一folder workspaceへ変更する。
+
+```powershell
+$lab = (Resolve-Path .).Path
+$workspace = 'C:\dev'
+# 既定は予定表示だけ。設定・バックアップを作らない。
+.\scripts\install-calva-connect.ps1 -RepositoryRoot $lab -WorkspaceRoot $workspace
+# 予定を確認して適用する。
+.\scripts\install-calva-connect.ps1 -RepositoryRoot $lab -WorkspaceRoot $workspace `
+  -BackupDirectory (Join-Path $lab '.local/calva-settings-backups') -Apply
+```
+
+正本は[.vscode/calva-connect.json](../.vscode/calva-connect.json)。今回の反映対象は**ルートCLRの既存nREPLへの接続1件だけ**で、アプリ・ブラウザー用定義は同期しない。各repositoryが同じ形式のファイルを所有し、汎用スクリプトへ`-RepositoryRoot`を明示する。隣接repositoryは走査しない。
+
+既存の[.vscode/settings.json](../.vscode/settings.json)は単独利用とJoyrideのJack-in用に保持する。起動指定を含む既存設定からの一括コピーを避けるため、Connect専用の小さな正本を分けている。両者のroot/sessionを変更するときは用途の違いも確認する。Joyrideランチャーは従来どおりsettings.jsonだけを読む。作業場への導入は任意で、単独利用の必須条件ではない。
+
+導入先は`-WorkspaceRoot`の`.vscode/settings.json`。正本のProject Rootはrepository相対で、実在する配置からworkspace相対へ変換する。workspace外のcloneには絶対パスを使う。`.nrepl-port`は変換後もProject Root相対で、ファイルやhostの存在を導入処理では調べない。symlink/junction経由のProject Rootは拒否する。multi-root workspaceは対象外で、第一folderのパスを指定するだけでは全folderを管理できない。
+
+`Plan`の`Add`/`Reuse`を確認する。同等なら書込み・バックアップなしで再利用する。同名または同じProject Rootで内容が異なる場合や候補が複数ある場合は、異なるフィールド等を示して全件無変更で停止する。ユーザーの追加項目も差異として扱う。自動上書き・削除・Force更新はない。更新時は既存を残すか、正本/ローカル定義のどちらを変更するかを差分確認して決め、再プレビューする。
+
+追加時だけ既存JSONへマージし、他キー・他定義の値を保持して整形し直す。JSONCコメント・末尾カンマ・重複キー・不正UTF-8は**無変更で拒否**する。自動でコメントを消さない。対応が必要なら別途、所有者が編集方法を決める。書込み前に全体を検証し、同じディレクトリの一時ファイルから置換する。読取り後に設定が変わっていれば拒否する。
+
+既存ファイルを変更する`-Apply`には、指定repository内で既存Git除外規則が適用される`-BackupDirectory`が必要。結果の`BackupPath`に元のバイト列を保存する。設定全文は出力しない。復元時は後続編集がないことを比較し、`Copy-Item -LiteralPath <BackupPath> -Destination <結果のSettingsPath>`で戻す。後続編集があれば全体を上書きせず、今回の追加だけを見直す。バックアップには個人設定が含まれ得るため共有・コミットしない。
+
+導入は起動・接続・生存確認を行わない。host準備後、標準Connectでworkspace root等を選び、追加定義を選ぶと、その定義のProject Rootが優先される。portファイルの現在値とhostのloopback待受を確認して接続する。既存接続があれば再接続せず再利用する。Jack-inや自動接続設定は追加しない。
+
+隔離検査は`.\checks\calva-connect-install.ps1`。一時配置とGit除外済みバックアップを使い、実設定・REPLには触れない。実際の別PCへのclone確認は別途必要。
+
 ## ルートCLR hostの最小準備・起動・接続
 
 目次検索・保存済み観察の再開に使う`clr`の開始手順。新規clone後はWindows x64・PowerShell 7と、接続用のVS Code／Calvaを使う。SDK・NuGet依存の初回取得にはネットワークが必要。

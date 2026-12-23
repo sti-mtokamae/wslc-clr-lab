@@ -1,0 +1,13 @@
+{
+  "calva.replConnectSequences": [
+    {
+      "name": "lab CLR (connect to running nREPL)",
+      "projectType": "generic",
+      "projectRootPath": ["."],
+      "cljsType": "none",
+      "nReplPortFile": [".nrepl-port"],
+      "selectedPortBehaviour": "prompt",
+      "replSessionNames": { "primary": "clr" }
+    }
+  ]
+}
