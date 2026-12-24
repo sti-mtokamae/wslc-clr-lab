@@ -67,7 +67,7 @@ nREPL の終了・再起動だけを検査する場合は次を使う。専用�
 
 ### SDK hostの再作成とローカルデータ
 
-cloneで戻るのはGit管理された定義・コード・文書で、Git対象外の`.local/`は含まれない。依存やビルド出力の再作成と、過去の観察記録の復元を分けて扱う。
+cloneではGit管理された定義・コード・文書・探索記録を引き継ぐ。依存やビルド出力は再作成し、Git対象外の`.local/`に残る記録は必要な場合だけ退避・復元する。
 
 | Git 対象外のデータ | 再作成・復元方法 |
 | --- | --- |
@@ -78,7 +78,7 @@ cloneで戻るのはGit管理された定義・コード・文書で、Git対象
 | `.local/nrepl-app/`・`.nrepl-port`・host lock | `scripts/start-nrepl.ps1` |
 | `.local/session/` の VHD・image cache | WSLc レシピまたは smoke 検査の初回実行 |
 | `.calva/` の REPL 出力 | Calva が生成。共有画面の制約は接続ガイドを参照 |
-| 対象リポジトリ内の `.local/observations/` | 実観察の正本。過去の記録は再生成できないため、別途退避したEDNから復元する |
+| `.local/observations/` | 既存の実演・検証時の観察EDN。必要なローカル記録だけ別途退避したEDNから復元する |
 
 .NET の依存と解決結果は `.csproj`・`packages.lock.json`、SDK は `global.json`・bootstrap に残す。
 共用 JDK は `java.json` と bootstrap に残す。

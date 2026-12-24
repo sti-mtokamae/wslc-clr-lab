@@ -109,7 +109,7 @@ commitは`git rev-parse HEAD`で確認し、変更がある場合は`:worktree :
 
 ## 5. 保存したファイルから再開する
 
-新しくcloneした環境では、過去の実観察EDNは含まれない。[観察記録の引継ぎ手順](../../../docs/OBSERVATION_RECORDS.md#clone後の開始と過去の記録の引継ぎ)で`before.edn`・`after.edn`を対象リポジトリ内へ復元し、その復元先を`data-directory`に指定する。
+Git管理された探索記録はcloneで引き継ぐ。この実演のGit対象外の`before.edn`・`after.edn`も必要な場合は、[観察記録の引継ぎ手順](../../../docs/OBSERVATION_RECORDS.md#clone後の開始と過去の記録の引継ぎ)で復元し、復元先を`data-directory`に指定する。
 ブラウザーやshadow-cljsを起動し直す必要はない。接続中の`clr-star`または`clr`で次を評価する。CLR接続がなければ[ルートCLR hostの最小手順](../../../docs/CALVA_CLR.md#ルートclr-hostの最小準備起動接続)で準備・起動・接続し、HTTPは起動しない。
 
 ```clojure
@@ -221,6 +221,6 @@ Calva接続への影響は、保存したMCP応答と作業記録から次の範
 さらに、取得済みの本文・ID・取得元情報を保ち、アプリ用の`:clr-star/notice-observation`へ関連付けた記録を別フォルダーへ保存した。別CLRプロセスで比較結果と、このアプリのソース・実行手順への参照を確認した。この関連付けの検証でブラウザーから再取得したわけではなく、元の記録も書き換えていない。
 
 これは通知1例の検証で、対応値域すべてのランタイム間往復を保証するものではない。操作と取得の順序は手動で管理し、差分だけから一般的な因果関係は推定しない。受渡しと出所の指定にも手順が残っており、自動化は今後の改善対象。
-実データはGit対象外の`.local/observations/`へ置き、公開する架空の`observations/example.edn`とは分ける。
+この実演・検証の出力はGit対象外の`.local/observations/`に置いた。公開する架空の`observations/example.edn`は別に管理している。再利用・検索・再開に必要な事実・判断・根拠は、[観察記録の保存方針](../../../docs/OBSERVATION_RECORDS.md#正本と保存先)に沿って、記録を所有するリポジトリのMD・EDN・レシピ等に残す。
 
 終了は[ブラウザーREADMEの所有範囲と終了](README.md#所有範囲と終了)に従い、このアプリとshadow-cljsだけを停止する。既存のlab共有REPLを停止する必要はない。

@@ -197,7 +197,7 @@ Pleasanter の探索では、画面遷移後の定義の再読込みと、表示
 | `browser-repl/` の確認ページ・レシピ・検査 | 同一オリジンのiframeを追加・切替え・再読込みできる小さな確認用画面と、共通部品の検査 |
 | `app-projects/clr-star-bridge/browser/` | 主な題材のDOM・JavaScriptの読取りと、JVMへの本文受渡し。通知の取得は実装済み。自動読込みやほかの対象の読取りは必要に応じて追加する |
 | `scripts/joyride/`・[Calva ガイド](../docs/CALVA_CLR.md) | 対象runtimeの選択・再接続に必要な補助と操作手順。既存Calva機能を確認してから補助の範囲を決める |
-| labの `notebooks/observation_store.clj` とアプリの `notebooks/observations.clj` | 共通の保存・再読込み・比較・レシピ参照と、アプリ固有の記録作成・実行手順。実データは指定した `.local/observations/` 等へ保存する |
+| labの `notebooks/observation_store.clj` とアプリの `notebooks/observations.clj` | 共通の保存・再読込み・比較・レシピ参照と、アプリ固有の記録作成・実行手順。この実演では出力を指定した `.local/observations/` へ保存する |
 
 ブラウザー内のコードが任意のローカルファイルへ書き込む設計にはせず、保存はCalva側から呼べるホスト処理を使う。
 アプリ固有の前面iframe取得・読込み完了判定は適用先のアダプターとする。共用側は対象の `window` / `document` を受け取って観察する。
@@ -229,7 +229,7 @@ runtimeの自動追従は実現方法を先に検証する。自動化できな�
 段階的な実装順とエンジン／正本データ／検索用データの扱いは[探索データの計画](../docs/EXPLORATION_DATA_PLAN.md)を参照する。WindowsのClojureCLRで目次の検索と、観察記録の保存・比較・再開を実装した。
 [CLR Star Bridgeの通知前後](../app-projects/clr-star-bridge/browser/OBSERVATION.md)では、実DOMから明示して取得した見出し・通知文をブラウザー→JVM→CLRで受け渡し、EDNへ保存して別CLRプロセスから比較・再開できることを確認した。
 ほかの実観察への適用、対応する値域全体のランタイム間往復検査、受渡しの操作負担の改善と、XTDB用の起動・投入経路は後続の範囲とする。
-記録は必要な項目を明示して取得する。ローカルの観察データはGit対象外とし、共有レシピには項目定義と架空の例を残す。
+記録は必要な項目を明示して取得する。再利用・検索・再開に必要な事実・判断・根拠は既存のMD・EDN・レシピ等に取り出し、探索記録を所有するリポジトリのGitで管理する。共有レシピには項目定義と架空の例を残す。実演の `.local/observations/` はGit対象外の出力先。cloneで引き継ぐ記録と、必要に応じて復元するローカル記録の扱いは[観察記録の引継ぎ手順](../docs/OBSERVATION_RECORDS.md#clone後の開始と過去の記録の引継ぎ)を参照。
 
 ### 完了の目安
 

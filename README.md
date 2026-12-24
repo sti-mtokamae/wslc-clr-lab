@@ -82,9 +82,9 @@ SDK・依存の初回取得にはネットワークが必要。ローカルSDK�
 
 ### clone後の再作成と観察EDNの復元
 
-cloneで戻るのはGit管理された定義・コード・文書。SDK・依存・ビルド出力・ポートファイルなどはbootstrapと各対象の起動手順で再作成する。詳細は[ルートhostの再作成表](docs/WSLC_HOST_SUPPORT.md#sdk-hostの再作成とローカルデータ)、[browser-replの生成物](browser-repl/README.md)、各アプリのREADMEを参照。
+cloneではGit管理された定義・コード・文書・探索記録を引き継ぐ。SDK・依存・ビルド出力・ポートファイルなどはbootstrapと各対象の起動手順で再作成する。詳細は[ルートhostの再作成表](docs/WSLC_HOST_SUPPORT.md#sdk-hostの再作成とローカルデータ)、[browser-replの生成物](browser-repl/README.md)、各アプリのREADMEを参照。
 
-過去の実観察EDNはGit対象外のためcloneだけでは戻らない。初めてなら履歴が空のまま開始できる。続きを調べる場合は[観察記録の退避・復元手順](docs/OBSERVATION_RECORDS.md#clone後の開始と過去の記録の引継ぎ)へ進む。記録の正本は探索対象のリポジトリ内に保持する。
+再利用・検索・再開に必要な事実・判断・根拠は、探索記録を所有するリポジトリのGitに残す。初めてなら履歴が空のまま開始できる。既存の実演出力など、Git対象外のローカル記録も必要な場合だけ[観察記録の退避・復元手順](docs/OBSERVATION_RECORDS.md#clone後の開始と過去の記録の引継ぎ)を使う。
 
 ## ライセンス・参考
 
