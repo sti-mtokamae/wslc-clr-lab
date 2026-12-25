@@ -56,3 +56,16 @@ $client = '.\app-projects\xtdb-smoke\XtdbSmoke.csproj'
 WSLc 3.0.5で所有付きの専用コンテナを稼働させ、WindowsのSQL・ヘルスチェック待受がloopbackに限られることを確認した。起動直後のヘルスチェックは再試行してHTTP 200に到達。単発のWindows ClojureCLRで `:ready`、続いて値42とXTDBの版2.2.1を1行受け取った。空きloopbackポートへの接続は拒否され、クライアントは終了コード1を返した。異なる所有GUIDで既存コンテナの操作入口が拒否されることと、指定先への診断ログ保存も確認した。
 
 初回のサンドボックス内WSLc照会はVHDへのアクセス拒否。通常ユーザー側のセッション照会・イメージ取得・起動とループバック実機検査は承認付きで実施した。コンテナは次回用に稼働状態で残した。データ投入、停止・再開後のデータ照合、呼出し側データディレクトリの書込み、別PCでの再現は未検証。後続のデータ検証では、先に保存先と接続の公開範囲を決め、対象データの版を識別できる最小の投入と取得を追加する。
+
+## ローカル共通XTDBでの公開サンプル
+
+[WSLcの状態待機レシピ](../../notebooks/wslc_wait.clj) を正本とし、`ExplorationSample.cs` の投入処理が種類・名称・正本へのリポジトリ相対パス・正本ファイルのSHA-256を記録する。依存は既存のlocked restoreを使用する。上のビルド手順を済ませてから、起動済みの共通インスタンスを明示指定する。接続プロファイルはGit対象外に置き、Session・Name・Owner・SqlPort・HealthPort・DataDirectoryを記載する。
+
+```powershell
+& .\app-projects\xtdb-smoke\invoke-sample.ps1 -Action Put -TargetFile $localProfile
+& .\app-projects\xtdb-smoke\invoke-sample.ps1 -Action Get -TargetFile $localProfile
+```
+
+投入先は今回割り当てた `lab_exploration_sample` に固定し、キーに所有元 `wslc-clr-lab` とローカルIDを含める。新規のときだけ書き込み、同一内容は `unchanged`、同じキーで異なる内容はエラーにする。テーブル分離は今回の既存データを移行せず同居を検証するための選択。所有元と正本は取得結果から識別できる。共有テーブルの設計や横断検索は次の検討とする。
+
+2026-12-25に、別の所有元のデータがある同一インスタンスで投入・取得・再投入を確認した。衝突試験では別の所有元と同じローカルIDを `-LocalId` に指定し、既存回答と投入記録が一致した。未登録キーは `not-found`、接続拒否はエラーになった。接続プロファイル、混在DB、非公開結果、詳細ログはローカルに保存する。loopbackとテーブルの分離は、同じインスタンスに接続できる利用者間の閲覧制限にはならない。

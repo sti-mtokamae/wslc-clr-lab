@@ -1,5 +1,8 @@
 using ClrClojure = clojure.clr.api.Clojure;
 
+if (args.Length > 0 && args[0] is "sample-put" or "sample-get")
+    return ExplorationSample.Run(args);
+
 if (args is not [var mode, var portText] || mode is not ("ready" or "query")
     || !int.TryParse(portText, out var port) || port is < 1 or > 65535)
 {
