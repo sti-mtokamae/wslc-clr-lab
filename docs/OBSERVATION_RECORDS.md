@@ -107,17 +107,49 @@ IDと時刻は本文とも照合する。保存できる値はnil・真偽値・
 
 ## 比較と再開で区別すること
 
-比較は、レシピ・架空／実観察の区分・出所と版・ページURL・対象キーが揃い、両方とも`:observed`で値を持つ場合に行う。
-値が同じか異なるかと、前だけ・後だけ・共通のデータを返す。`:value nil`と`:value`未取得は区別する。
+1. 完成EDNを `store/read-record` で読み、各記録の `:id`、`:observed-at`、`:body :target`、`:links :previous` を確認する。ブラウザー観察では `:body :page` の `:url` と `:page-id` を照合し、`:body :execution` に `:build` や `:runtime-id` があれば、それらも確認する。
+2. 操作の前後関係と取得時刻を見て、記録が意図した順序に並んでいることを確かめる。Reactカウンターのように一続きの操作を追う場合は、後続の各記録が `:links :previous` で直前の記録の `:id` を参照していることを確認する。異なるページや実行環境を意図して対照する場合は、その違いを比較条件として明示する。
+3. 系列と順序を確認してから `store/compare-records` の差分を読む。
+
+現行の比較APIは、レシピ・架空／実観察の区分・出所と版・ページURL・対象キーが一致し、両方とも `:observed` で値を持つときに `:body :value` を比較する。条件に合わない組には `:not-comparable` と理由を返す。page-id・build・runtime IDの照合や、取得時刻の順序・前後リンクの確認は呼出し側が行う。
+`:changed` は観察値に差があったことを示す。比較結果には前だけ・後だけ・共通のデータも含まれる。`:value nil`と`:value`未取得は区別する。
 差分は`clojure.data/diff`の形式。vectorの差分にあるnilは、値が変化していない位置の埋め合わせにも使われるため、元の観察と併せて読む。
 対象や版が異なる場合、`:stale`や`:error`の場合は値の差を成功結果として返さない。
 時刻順の前後や`:previous`は比較を選ぶ手掛かりであり、変更原因の証明ではない。
 
 再開時には保存済み観察と、A1の目次から引いたソース・実行例への参照を返す。
 このlabの再開レシピも`read-lab-catalog`を使い、`recipes/catalog.edn`の統合目次から参照先を取得する。
-CLR Star Bridgeの新しい実観察には`:clr-star/notice-observation`を記録し、アプリの取得・保存・再開の手順へ戻る。以前の`:browser/observation`の記録はそのまま読み、共通の観察処理を参照する。
+CLR Star Bridgeの通知観察では `:clr-star/notice-observation` からアプリの取得・保存・再開の手順へ戻る。Reactカウンターの記録では `:browser/observation` から共通の観察処理へ、`:procedure` から個別のフォームと実行先へ辿る。
 不明なレシピID、目次のID衝突、目次の部分的な読取り失敗を区別して読む。
 参照先は現在のチェックアウトであり、観察時のソースへの自動checkoutはしない。対象版との一致は未確認であることを警告へ残す。
+
+### Reactカウンターの保存値を読む
+
+ClojureCLRで上から順に評価する。完成EDN4件のうち、基準と外枠更新後の2件を使う。前後の対象・ページ・runtimeと、後の記録が前のIDを参照していることを確認してから、値と差分を読む。
+
+```clojure
+(in-ns 'user)
+(load-file "C:/dev/wslc-clr-lab/notebooks/observation_resume.clj")
+(in-ns 'wslc-clr-lab.observation-resume)
+
+(def shell-records
+  (mapv #(store/read-record
+           (str lab-root "/app-projects/clr-star-bridge/browser/"
+                "observations/react-counter-20261226/" % ".edn"))
+        ["baseline" "patched"]))
+
+(mapv (fn [{:keys [body] :as record}]
+        [(select-keys record [:id :observed-at :links])
+         (select-keys body [:stage :target :page :execution])])
+      shell-records)
+(mapv #(select-keys (get-in % [:body :value]) [:shell-text :counter-text])
+      shell-records)
+(store/compare-records (first shell-records) (second shell-records))
+```
+
+値を直接読むと、外枠は `"Server shell ready"` から `"from-clr-repl"` に変わり、カウンターの表示は両方とも `"9"`。比較結果は `:changed` で、`:before-only` と `:after-only` に外枠の文言が、`:common` に表示 `"9"` が返る。
+
+観察の経緯・判断・確認範囲はMDに記録し、値と差分は完成EDNから読み戻せる。個別の操作と再観察フォームは[通知前後の実観察](../app-projects/clr-star-bridge/browser/OBSERVATION.md)と[Reactカウンターの実観察](../app-projects/clr-star-bridge/browser/REACT_COUNTER_OBSERVATION.md#再観察するフォーム)を参照する。
 
 ## 保存・読取りの範囲
 
