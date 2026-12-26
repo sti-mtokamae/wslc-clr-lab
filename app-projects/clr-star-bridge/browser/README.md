@@ -48,6 +48,7 @@ JVM側だけで止まっている場合は[Calvaの手動接続](../../../docs/C
 ## 2つの REPL で試す
 
 Reactアイランドの操作とは別に、通知領域の実DOMを取得して保存・比較する[実観察の手順（A2）](OBSERVATION.md)もある。
+ReactカウンターでA2を一巡した結果と再開手順は[Reactカウンターの実観察](REACT_COUNTER_OBSERVATION.md)を参照。
 
 ブラウザー側 session で [notebooks/recipes.cljs](notebooks/recipes.cljs) のフォームを評価する。
 
