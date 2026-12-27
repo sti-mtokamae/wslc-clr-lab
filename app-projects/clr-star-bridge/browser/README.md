@@ -75,6 +75,35 @@ CLR 側 session で外枠を更新する。
 ブラウザー側の `(island/unmount!)` で表示だけを外せる。
 反映・確認は各フォームを分けて行う。
 
+## 保存済みカウンター観察を画面で見返す
+
+[Reactカウンターの実観察](REACT_COUNTER_OBSERVATION.md#ファイルだけで再開する)で保存した完成EDN4件を、読み取りページ `/observations/react-counter` で見返せる。確認には既存のHTTPとは別のCLR hostと空きポートを使う。今回の検証では専用hostにnREPLで接続し、次のフォームを個別に評価した。
+
+```clojure
+(in-ns 'clr-star-bridge.recipes)
+(saved-counter/read-review)
+(Web/Start 5098)
+```
+
+`read-review` は固定の4ファイルを `store/read-record` で読み、順序、ページとruntime、取得時刻、前後リンクを照合する。各段階の実DOMの値を `:body :value` から取り出し、隣接3組を `store/compare-records` で比較する。実装は[saved_counter.clj](../notebooks/saved_counter.clj)。
+
+`http://127.0.0.1:5098/observations/react-counter` を開くと、GET処理が同じ読取りと比較を行う。`page-model` は表示項目だけを[Razorテンプレート](../views/saved-counter-page.cshtml)に渡す。ページには実DOMの観察値を表示し、runtime診断は[観察記録](REACT_COUNTER_OBSERVATION.md#観察結果)から辿れる。通常の `Web/Start` を使い、shadow-cljsやブラウザーREPLは起動しない。
+
+2026-12-26、専用Chromeで開いて、4段階と隣接3組の表示をCLR REPLの出力と照合した。外枠更新では表示 `"9"` が共通で、削除では「要素なし」、再挿入では `"0"` と表示された。検査出力はGit対象外の `.local/saved-counter-view-20261226/` に置いた。確認後、専用タブを閉じ、専用CLRで `(App/StopHost)` を評価してHTTPとnREPLを終了した。
+
+`5098` は実験時のHTTPポート。次回は実際のHTTP URLと、接続に使うnREPLの待受先をそれぞれ確認する。HTTPが稼働中なら `Web/Start` の再評価は不要。名前空間の切替は選択済みのREPL内で行う操作で、REPL接続先の選択とは別に行う。
+
+### Calvaで手動評価する場合
+
+1. ステータスバーの **REPL Sessions** で、起動済みの専用CLRのnREPL待受先と接続一覧のホスト・ポートを照合する。ソースを開くと自動ルーティングが共有CLRを選ぶことがあるため、評価前に専用CLRの接続を明示して選ぶ。
+2. **REPL Window** のセッション表示を確認し、`(clr-star-bridge.saved-counter/read-review)` を評価する。今回の結果は式の直下に出る。**Calva Output** に残っている以前のメッセージとは区別して読む。
+3. 履歴を見返すときは、REPL Windowや `.calva/repl.calva-repl` で式・結果とセッション表示を対にして確認する。履歴ファイルが別リポジトリ配下にある場合も、評価先はセッション表示と待受先の対応で判断する。
+
+### MCPから評価する場合
+
+1. 使用するツールの接続一覧から専用CLRを特定し、評価時にセッションと名前空間を仕様に沿って明示する。セッション表示名やProject Rootで判別しにくければ、`{:pid System.Environment/ProcessId :cwd System.Environment/CurrentDirectory}` のような読み取り式で、専用CLRのプロセスと作業ディレクトリに照合する。
+2. `read-review` の結果はMCPの応答で確認し、報告には選んだ接続先も添える。MCP経由の確認は応答で行えるため、REPL Windowのプロンプト表示は確認手順に含めない。
+
 ## 所有範囲と終了
 
 `views/islands.cshtml` の外枠は Razor／Datastar が所有する。

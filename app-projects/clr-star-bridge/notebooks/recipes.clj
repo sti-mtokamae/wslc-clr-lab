@@ -14,7 +14,8 @@
 
 (defn load-views! []
   ;; Use the project root, so .cshtml edits are visible without rebuilding.
-  (doseq [id [:notice :islands :page :catalog-row :catalog-detail :catalog-page]]
+  (doseq [id [:notice :islands :page :catalog-row :catalog-detail :catalog-page
+              :saved-counter-page]]
     (define-view! id (File/ReadAllText (Path/Combine "views" (str (name id) ".cshtml"))))))
 
 (defn render-notice [] (render-view :notice @notice))
@@ -38,6 +39,9 @@
 (load-file (Path/Combine (Path/GetDirectoryName *file*) "catalog.clj"))
 (require '[clr-star-bridge.catalog :as catalog-web])
 
+(load-file (Path/Combine (Path/GetDirectoryName *file*) "saved_counter.clj"))
+(require '[clr-star-bridge.saved-counter :as saved-counter])
+
 (defn handle-request [context]
   ;; The C# host invokes this Var on every request, so redefining it takes effect.
   (let [method (.. context Request Method)
@@ -45,6 +49,7 @@
     (cond
       (and (= method "GET") (= path "/")) (Web/Html context (page))
       (and (= method "GET") (= path "/recipes")) (catalog-web/respond context)
+      (and (= method "GET") (= path "/observations/react-counter")) (saved-counter/respond context)
       (and (= method "GET") (= path "/events")) (Web/Stream context (render-notice))
       (and (= method "POST") (= path "/notify-demo"))
       (do (notify! (str "ブラウザーからの通知: " (.ToString DateTime/Now "HH:mm:ss")))
