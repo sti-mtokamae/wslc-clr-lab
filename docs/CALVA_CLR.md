@@ -139,7 +139,7 @@ WSLc操作を行うときだけ、[WSL/WSLc導入・probe・Linux操作の追加
 1. 使う対象の初回準備を済ませる。.NET 側は各プロジェクトの locked restore、ブラウザー側は共用 browser-repl の bootstrap を使う。React を扱う場合は [React オプションの bootstrap](../browser-repl/extensions/react/README.md#準備) を使う。
 2. 対象のソースを開く。例：WSLc 操作は `notebooks/connection.clj`、単独ブラウザーは `browser-repl/notebooks/connection.cljs`。アプリ固有のレシピは各ガイドを参照。
 3. **Ctrl＋Shift＋P → Joyride: Run User Script → repository_repl.cljs** を実行する。
-4. 上の表から用途に合う設定を選ぶ。起動済みの同じ host へ接続する場合は、下の手動接続を使い、二重起動しない。
+4. 上の表から用途に合う設定を選ぶ。起動済みの CLR Star Bridge は下の接続専用項目を使う。他の起動済み host には手動接続を使う。
 5. 接続先の session を確認する。ブラウザー側はコンパイル完了後に対象ページを開き、build `browser` と runtime を確認してから評価する。
 
 ブラウザー用の設定が起動するのは shadow-cljs。Pleasanter の Web は `-BrowserRepl` 付き手順、CLR Star Bridge の HTTP は `Web/StartWithBrowser` で別途起動する。具体的な順序は各適用ガイドに従う。
@@ -149,6 +149,21 @@ WSLc操作を行うときだけ、[WSL/WSLc導入・probe・Linux操作の追加
 子の設定を VS Code が親 workspace 用として自動で読む仕組みではない。親 `C:\dev` の設定変更や、workspace の切替は不要。
 REPL 出力ファイルからの起動、設定不足、別の Git ルートを起動先にする設定は拒否する。
 設定ファイルは厳密な JSON のみ対応し、JSONC のコメント・末尾カンマは未対応。
+
+### Joyride から稼働済みの CLR Star Bridge に接続する
+
+対象 clone 内のファイルを開き、**Joyride: Run User Script → repository_repl.cljs** で **Connect to running CLR Star Bridge backend** または **Connect to running CLR Star Bridge frontend** を選ぶ。複数の clone がある場合も、開いたファイルが属する Git ルートが対象になる。ソースの種類にかかわらず接続先はメニューで選ぶ。既存の起動項目は引き続き Jack-in 用。配置済みランチャーを更新する場合は、[初回導入](#初回導入)の差分確認と更新手順を使う。
+
+配置済みのコピーを維持する場合は、対象 clone のファイルを開いたまま **Joyride: Run Clojure Code** で clone 内のランチャーを読み込んでメニューを開ける。
+
+```clojure
+(do
+  (require '[joyride.core :as joyride])
+  (.then (joyride/load-file "<cloneの絶対パス>/scripts/joyride/repository_repl.cljs")
+         (fn [_] ((resolve 'repository-repl/launch!)))))
+```
+
+接続専用項目は Windows 上でポートファイルと実際の IPv4 loopback 待受を照合する。バックエンドは lab の .NET 実行ファイルとアプリの host lock、フロントは shadow-cljs の PID ファイルと lab の Java 実行ファイルも確認する。これはローカルの起動情報による確認なので、評価前に CLR の PID・作業ディレクトリやブラウザーの runtime・URL も確認する。Calva に同じ Project Root・接続先・接続 ID を確認できる接続があれば再利用する。待受や接続を一意に確認できない場合は、表示された理由を読み、[バックエンドの準備](../app-projects/clr-star-bridge/README.md#初回準備と起動)または[フロントの準備](../app-projects/clr-star-bridge/browser/README.md#準備起動)で照合する。
 
 ### 手動起動と接続
 

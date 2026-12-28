@@ -115,7 +115,7 @@ Web目次の閲覧にはshadow-cljs・ブラウザーREPL・Reactは不要。以
 ## Calva
 
 共通の Joyride ランチャーが未導入なら、[Calva ガイドの初回導入](../../docs/CALVA_CLR.md#初回導入) を行う。
-host が未起動の場合は次の手順で起動・接続する。前項の `start.ps1` を実行済みなら、下の Generic 接続へ進む。
+host が未起動の場合は次の手順で起動・接続する。前項の `start.ps1` を実行済みなら、Joyride の **Connect to running CLR Star Bridge backend** を選ぶか、下の Generic 接続へ進む。接続専用項目が停止した場合は、表示された理由と[初回準備と起動](#初回準備と起動)の待受を確認する。
 
 1. `C:\dev` を開いたまま、このアプリの `notebooks/recipes.clj` を開く。
 2. **Ctrl＋Shift＋P → Joyride: Run User Script → repository_repl.cljs** を実行する。

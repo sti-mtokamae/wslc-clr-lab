@@ -42,6 +42,8 @@ Calva の **Connect to a Running REPL Server in the Project** で shadow-cljs �
 project root をこの `browser` フォルダー、接続先を `127.0.0.1:29004`、build を `browser` にする。
 設定済み session は JVM `clr-star-browser-clj`／ブラウザー `clr-star-browser-cljs`。shadow HTTP は `29660`。
 JVM側だけで止まっている場合は[Calvaの手動接続](../../../docs/CALVA_CLR.md#手動起動と接続)から`:browser` buildを選ぶ。対象タブを開いた後にruntimeが現れたら、[通知観察ガイドのnamespace・require・状態確認フォーム](OBSERVATION.md#ブラウザーの状態確認)へ進む。そのruntimeでURL・page-idを確認できれば準備完了。タブを開く前のruntime 0件と、JVMへの接続失敗を区別する。
+
+shadow-cljs が稼働済みなら、対象 clone のファイルを開き、**Joyride: Run User Script → repository_repl.cljs → Connect to running CLR Star Bridge frontend** でも接続できる。入口は `:browser` を指定する。評価時は対象タブに対応する runtime を指定する。入口が停止した場合は、表示された理由と[準備・起動](#準備起動)の待受・ポートファイルを確認する。
 未起動なら [Joyride](../../../docs/CALVA_CLR.md) の **CLR Star Bridge browser (React island)** からも起動できる。
 この設定は shadow-cljs を起動するもので、CLR host／HTTP は別途起動する。手動 watch と重ねない。
 
