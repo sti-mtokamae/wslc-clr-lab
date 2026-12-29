@@ -167,6 +167,8 @@ REPL 出力ファイルからの起動、設定不足、別の Git ルートを�
 
 #### 接続先を明示して呼び出す
 
+複数リポジトリで対象一覧・稼働確認・接続情報を揃える案は、[観察用REPLの対象・接続規約](REPL_TARGET_CONTRACT.md)を参照。
+
 Joyrideでclone内の `scripts/joyride/repository_repl.cljs` を `joyride/load-file` で読み込むと、`repository-repl/connect-to-running!` を呼び出せる。引数は `:project-root`（実際の絶対ディレクトリ）、`:connect-sequence`（既存Calva定義1件をキーワードキーのmapにしたもの）、`:host`、`:port`（整数）。hostとportは対象の既存手順で待受を確認して渡す。定義内の `projectRootPath` は呼び出し時のProject Rootで置き換える。
 
 戻り値のPromiseから `:action`（`"reused"` または `"connected"`）、`:clientKey`、`:replSessionKeys` を取得する。IDとキーはCalva一覧の実値。定義にshadow-cljsの既定buildがあれば、その接続IDのCLJSセッションも照合する。競合や照合失敗は理由付きのエラーで通知する。評価時は取得したキーと名前空間を明示し、ブラウザーでは対象タブのruntimeも選ぶ。
