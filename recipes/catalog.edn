@@ -99,4 +99,13 @@
    :requires ["clr-star-browser-clj session、取得済みのnotice-before・notice-afterを保持するブラウザーの現在のruntime ID、作成済み保存先の絶対パス"]
    :effect :write-files
    :source {:path "app-projects/clr-star-bridge/browser/notebooks/clr_star_browser/export_observations.clj" :locator "export! / comment"}
-   :example {:path "app-projects/clr-star-bridge/browser/OBSERVATION.md" :locator "3. JVM経由で本文をファイルへ渡す"}}]}
+   :example {:path "app-projects/clr-star-bridge/browser/OBSERVATION.md" :locator "3. JVM経由で本文をファイルへ渡す"}}
+  {:id :clr-star/react-counter-review
+   :description "Reactカウンターの保存済み観察を見返す"
+   :tags #{:clr-star :react :read :observation :record :resume}
+   :target "CLR Star Bridge / React counter / saved observation EDN"
+   :runtime :clojure-clr
+   :requires ["対象cloneのアプリ用ClojureCLR（clr-star）でclr-star-bridge.recipesがロード済みで、完成EDN4件を読み取れること。HTTP・ブラウザーREPLは不要"]
+   :effect :read
+   :source {:path "app-projects/clr-star-bridge/notebooks/saved_counter.clj" :locator "clr-star-bridge.saved-counter/read-review"}
+   :example {:path "app-projects/clr-star-bridge/browser/observations/react-counter-resume-20261229.md" :locator "記録で確認したこと / 次に参照するフォームと実行前の条件"}}]}

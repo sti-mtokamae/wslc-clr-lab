@@ -44,7 +44,7 @@ READMEの[目的から選ぶ](../README.md#目的から選ぶ)から、このガ
 (mapv #(select-keys % [:id :description :runtime]) (:recipes recipe-index))
 ```
 
-最後のフォームで、次の11件のID・説明・実行先が返る。
+最後のフォームで、次の12件のID・説明・実行先が返る。
 
 | ID | 内容 | レシピを実行する環境 |
 | --- | --- | --- |
@@ -59,6 +59,7 @@ READMEの[目的から選ぶ](../README.md#目的から選ぶ)から、このガ
 | `:observation/demo` | 架空サンプルで保存・比較・再開を実演する | ClojureCLR |
 | `:clr-star/capture-notice` | 通知領域の実DOMを取得する | ブラウザーのClojureScript |
 | `:clr-star/export-observations` | 取得済みの観察を新規EDNファイルへ渡す | shadow-cljsのJVM Clojure |
+| `:clr-star/react-counter-review` | Reactカウンターの保存済み観察を見返す | アプリのClojureCLR（`clr-star`） |
 
 `recipe-index`はEDNを読み込んだ時点の値。目次を編集した後は`(def recipe-index (read-lab-catalog))`を再評価して更新する。
 目次を扱うこの入口自身も、通常のレシピとして登録している。最初の入口はREADMEから直接辿り、以後は一覧にも表示される。
@@ -71,7 +72,8 @@ READMEの[目的から選ぶ](../README.md#目的から選ぶ)から、このガ
 (in-ns 'wslc-clr-lab.recipe-catalog)
 (mapv :id (search recipe-index {:tags #{:clr-star}}))
 ;; => [:clr-star/notify :clr-star/notice-observation
-;;     :clr-star/capture-notice :clr-star/export-observations]
+;;     :clr-star/capture-notice :clr-star/export-observations
+;;     :clr-star/react-counter-review]
 
 (references recipe-index ["wslc-clr-lab" :clr-star/notice-observation])
 ```
@@ -89,7 +91,7 @@ READMEの[目的から選ぶ](../README.md#目的から選ぶ)から、このガ
 
 ## 3. 見つけたレシピを、その実行先で使う
 
-CLR Star Bridgeの調査では、`(search recipe-index {:tags #{:clr-star}})`で4件を探す。
+CLR Star Bridgeの調査では、`(search recipe-index {:tags #{:clr-star}})`で5件を探す。
 `:clr-star/notice-observation`の参照先から[通知前後の実観察](../app-projects/clr-star-bridge/browser/OBSERVATION.md)へ進むと、取得・保存・比較・再開を一巡できる。
 この項目の`:runtime :multi-repl`は複数の実行先を順に使う手順で、`:requires`と実行例のsession表に従う。目次を評価しても各sessionへの接続や通知の更新は自動実行しない。
 個別の取得・受渡しから始める場合も、それぞれの項目からコードと実行手順を取得できる。`:clojure-jvm`はshadow-cljsのJVM sessionを指し、ClojureCLRやブラウザーとは別の実行先。
