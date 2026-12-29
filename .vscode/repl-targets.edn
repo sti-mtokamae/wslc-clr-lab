@@ -1,0 +1,13 @@
+[{:id "clr-star-backend"
+  :name "CLR Star Bridge backend"
+  :purpose "Observe the CLR application and its shared REPL state"
+  :role :backend
+  :project-root "app-projects/clr-star-bridge"
+  :connect {:file ".vscode/settings.json"
+            :name "CLR Star Bridge (Razor + Datastar)"}
+  :prepare {:file "app-projects/clr-star-bridge/README.md"
+            :anchor "初回準備と起動"}
+  :listener {:file "scripts/joyride/inspect-clr-star-listener.ps1"
+             :target "backend"
+             :guide "docs/CALVA_CLR.md"
+             :anchor "joyride-から稼働済みの-clr-star-bridge-に接続する"}}]
