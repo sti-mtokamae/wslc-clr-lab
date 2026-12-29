@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | A1 レシピの目次と検索 | 固定目次11件をREPLとWebから一覧・検索できる。利用側の1件目次でも、目的語からコード・使い方・関連作業記録へ到達し、検索用CLRとレシピの実行先を区別できた。利用側でのレシピ実行とA2形式での保存はこの試行の範囲外。 [レシピ目次ガイド「利用側1例の確認」](RECIPE_CATALOG.md#利用側1例の確認) | ほかの利用側への適用。多数件・複数リポジトリの統合検索、自動収集、外部目次のWeb統合は未確認 |
 | A2 観察の保存・比較・再開 | 架空例に加え、[通知前後](../app-projects/clr-star-bridge/browser/OBSERVATION.md)と[Reactカウンター](../app-projects/clr-star-bridge/browser/REACT_COUNTER_OBSERVATION.md#ファイルだけで再開する)の実観察2例を確認した。Reactの4段階は完成EDNから別CLRで値・診断・差分・関連フォームを復元でき、[専用ページ](../app-projects/clr-star-bridge/browser/README.md#保存済みカウンター観察を画面で見返す)で再観察せずに閲覧できる。 | ほかの実観察への適用、CLR・JVM・ブラウザー間の受渡しと値域の往復検査、関連IDの自動探索 |
-| 支援 REPL接続と評価先の照合 | 明示入口でCLR Star Bridgeのバックエンドと別リポジトリの通常作業用JVMの既存Calva接続を再利用し、Codexで評価先を照合した。 [明示接続の手順](CALVA_CLR.md#接続先を明示して呼び出す) | **次はCLR Star Bridgeのフロントで明示入口を使った読み取り観察を1件行う。** 新規接続とJack-inは対応する機会に確認する |
+| 支援 REPL接続と評価先の照合 | 明示入口でCLR Star Bridgeのフロントに新規接続し、評価先を照合して通知欄を1件読み取った。バックエンドと別リポジトリの通常作業用JVMでは既存接続を再利用した。 [明示接続の手順](CALVA_CLR.md#接続先を明示して呼び出す) | 明示入口でのフロント再利用と、今回の変更でのJack-inの実機確認 |
 | B1 共通契約と入口 | Windows／WSLcの実行、状態確認、期限付き待機、ログ取得・追従・中止を支援する。準備完了確認は共通C#部品をPowerShellとCLRから呼べる。 [WSLc支援文書「現在地」](WSLC_HOST_SUPPORT.md#現在地) · [準備完了確認の共通入口](WSLC_HOST_SUPPORT.md#準備完了確認の共通入口b1b2) | 適用先で必要になったログ・実行・中止の入口を追加する |
 | B2 lab単独の検査 | 模擬応答・一時HTTP・専用の実WSLcで準備完了確認と後始末を検証した。 [準備完了確認の検査結果](WSLC_HOST_SUPPORT.md#検査と2026-12-19の結果) · [実WSLcによる追加確認](WSLC_HOST_SUPPORT.md#実wslcによる追加確認2026-12-19) | 適用先固有の処理と失敗分岐を検査する |
 | C XTDBでの最小実証 | 症状検索から正本の該当節に到達。専用環境に複数所有元のデータを正本から再構成し、同じ保存領域から再投入なしで再読取りした。索引の未投入・正常な該当なし・版不一致を区別できた。 | SQL準備確認の再試行・打ち切り分岐の実機確認、起動と再試行を含む運用負担、保持方式と再利用単位の判断 |
@@ -43,7 +43,11 @@ flowchart LR
 
 旧メニューではCLR Star Bridgeのバックエンドを再利用し、フロントは稼働済みshadow-cljsへの新規接続と再利用を確認した。Codexでバックエンドのプロセスと作業ディレクトリ、フロントの対象runtime・URL・page-idを照合した。別リポジトリの接続確認用JVMでは、初回の接続エラー後にCalva画面から手動で再試行して成功した。初回エラーの原因は未特定。 [公開済みの旧入口の試行記録](https://github.com/sti-mtokamae/wslc-clr-lab/blob/b9f622d5cdca384764f53ee4a11983868ea4134d/docs/EXPLORATION_DATA_PLAN.md#replの接続と評価先の確認)
 
-`658871f` の明示入口では、CLR Star Bridgeのバックエンドと別リポジトリの通常作業用JVMで同じ入口から既存接続を再利用し、Calvaに登録された実際の接続IDとセッションキーを取得した。別リポジトリのファイルを開いた状態でも明示した対象が返った。Codexの直接Calva MCPの一覧と照合し、読み取り式が返すPIDと作業ディレクトリが待受側と一致した。明示入口を使う新規接続とフロント、および今回の変更でのJack-inは実機未確認。 [明示入口とガイドの変更](https://github.com/sti-mtokamae/wslc-clr-lab/commit/658871f85e9d9536caba0f7176869ae4187135ab)
+`658871f` の明示入口では、CLR Star Bridgeのバックエンドと別リポジトリの通常作業用JVMで同じ入口から既存接続を再利用し、Calvaに登録された実際の接続IDとセッションキーを取得した。別リポジトリのファイルを開いた状態でも明示した対象が返った。Codexの直接Calva MCPの一覧と照合し、読み取り式が返すPIDと作業ディレクトリが待受側と一致した。 [明示入口とガイドの変更](https://github.com/sti-mtokamae/wslc-clr-lab/commit/658871f85e9d9536caba0f7176869ae4187135ab)
+
+フロントの追加試行では、Joyrideの明示入口 `connect-to-running!` から稼働済みのshadow-cljsへCalvaで新規接続した。返された接続IDとセッションキーをCodexの直接Calva MCPの一覧で照合し、CLJSセッションと `:browser` の対象runtimeを明示して `browser/status` を評価した。専用タブ側で別に確認したURLとpage-idの両方が一致した後、同じruntimeで既存の `capture-notice` と `read-notice` を使い、通知欄の見出しと本文を1回取得して `:observed` を確認した。 [Calvaガイド「接続先を明示して呼び出す」](CALVA_CLR.md#接続先を明示して呼び出す) · [ブラウザーの状態確認](../app-projects/clr-star-bridge/browser/OBSERVATION.md#ブラウザーの状態確認) · [通知DOMの取得フォーム](../app-projects/clr-star-bridge/browser/OBSERVATION.md#2-通知前後のdomを取得する)
+
+追加試行の範囲はフロントの新規接続、評価先の照合、通知欄の読み取りまで。A2の実観察は、通知の更新・前後比較・EDN保存を行った既存例とReactカウンターの2例。明示入口でのフロント再利用と、今回の変更でのJack-inは実機未確認。
 
 ## XTDBを使う判断の根拠
 
@@ -59,12 +63,9 @@ flowchart LR
 
 ## 次に行う観察と追加の残件
 
-**次はCLR Star Bridgeのフロントで、明示入口を使って通知欄を1件読み取る。**
+明示入口でのフロント再利用は、対象のCalva接続が既にある機会に確認する。Jack-inは通常の起動が必要になった機会に確認する。 [明示接続の手順](CALVA_CLR.md#接続先を明示して呼び出す) · [ブラウザーREPLの準備・起動](../app-projects/clr-star-bridge/browser/README.md#準備起動)
 
-1. 既存手順で用意したshadow-cljsの待受を確認し、接続先を明示する。Calva接続済みなら再利用し、未接続の機会に新規接続を試す。既存接続を切って試験条件を作る必要はない。 [ブラウザーREPLの準備・起動](../app-projects/clr-star-bridge/browser/README.md#準備起動) · [明示接続の手順](CALVA_CLR.md#接続先を明示して呼び出す)
-2. 返されたCLJSセッションと対象runtimeを明示し、`browser/status` でURL・page-idを照合する。そのタブの通知欄を既存の `capture-notice` と `read-notice` で1件観察する。 [ブラウザーの状態確認](../app-projects/clr-star-bridge/browser/OBSERVATION.md#ブラウザーの状態確認) · [通知DOMの取得フォーム](../app-projects/clr-star-bridge/browser/OBSERVATION.md#2-通知前後のdomを取得する)
-
-Jack-inは通常の起動が必要になった機会に確認する。ブラウザー固有のiframe対応・runtime追従は[ブラウザーREPLの下位計画](../browser-repl/README.md#次の実験)で扱う。
+ブラウザー固有のiframe対応・runtime追従は[ブラウザーREPLの下位計画](../browser-repl/README.md#次の実験)で扱う。
 
 Gitの版照合と静的解析結果の契約は、必要な問いが出た時点で進める。グラフ・構造抽出・SQL・カバレッジの解析は、取込み版・依存・変更点・精度を機能単位で確認する。 [解析・グラフ処理の参照元](https://github.com/sti-mtokamae/openrefine-workbench)
 
