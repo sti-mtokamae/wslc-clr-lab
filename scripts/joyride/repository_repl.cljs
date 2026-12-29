@@ -54,10 +54,12 @@
    :launcher/config-file config-file
    :launcher/sequence (resolve-sequence repository sequence)})
 
+(defn- connect-options [sequence]
+  (select-keys sequence [:name :projectType :projectRootPath :cljsType
+                         :replSessionNames :menuSelections]))
+
 (defn- connection-plan [plan target]
-  (let [sequence (:launcher/sequence plan)
-        options (select-keys sequence [:name :projectType :projectRootPath :cljsType
-                                       :replSessionNames :menuSelections])]
+  (let [options (connect-options (:launcher/sequence plan))]
     (assoc plan
            :launcher/target target
            :launcher/sequence
@@ -137,28 +139,34 @@
 
 (defn- check-connection [connections root listener]
   (let [related (keep #(connection-overlap % root listener) connections)]
-    (when (seq related)
-      (let [[[connection matches?]] related]
-        (if (and (= 1 (count related)) matches?)
-          connection
-          (fail! (str "Calva has an ambiguous connection for this project or port ("
-                      (str/join ", " (map #(or (:clientKey (first %)) "unknown client") related))
-                      "). Check REPL Sessions and the current listener before connecting.")))))))
+    (when (next related)
+      (fail! (str "Calva has multiple possible connections for this project or port ("
+                  (str/join ", " (map #(or (:clientKey (first %)) "unknown client") related))
+                  "). Check REPL Sessions before connecting.")))
+    (when-let [[{:keys [clientKey projectRoot host port] :as connection} matches?] (first related)]
+      (when-not matches?
+        (fail! (str "Calva connection " (or clientKey "(unknown client)")
+                    " cannot be matched to the requested Project Root and endpoint. Found "
+                    (pr-str {:projectRoot projectRoot :host host :port port}) "; requested "
+                    (pr-str (assoc listener :project-root root)) ". Check REPL Sessions.")))
+      connection)))
 
-(defn- check-browser-build! [extension plan connection]
-  (when (= "frontend" (get-in plan [:launcher/target :kind]))
+(defn- check-browser-build! [extension sequence connection]
+  (when-let [build (and (= "shadow-cljs" (:cljsType sequence))
+                        (get-in sequence [:menuSelections :cljsDefaultBuild]))]
     (let [api (calva-repl-api extension)
-          sessions (when (fn? (.-listSessions api)) (.listSessions api))]
+          sessions (when (fn? (.-listSessions api)) (.listSessions api))
+          build-id (if (str/starts-with? build ":") build (str ":" build))]
       (when-not (array? sessions)
         (fail! "Calva does not expose its session inventory. Check the browser build in REPL Sessions."))
       (when-not (some #(and (= (:clientKey connection) (:clientKey %))
                             (= "cljs" (:replType %))
-                            (= ":browser" (:currentlyConnectedCljsBuild %)))
+                             (= build-id (:currentlyConnectedCljsBuild %)))
                        (js->clj sessions :keywordize-keys true))
-        (fail! "Calva has this endpoint, but its :browser CLJS session is unavailable. Check the build and runtime in REPL Sessions.")))))
+        (fail! (str "Calva has this endpoint, but its " build-id
+                    " CLJS session is unavailable. Check REPL Sessions."))))))
 
-(defn- report-connection [action extension plan listener connection]
-  (check-browser-build! extension plan connection)
+(defn- report-connection [action plan listener connection]
   (let [{:keys [host port pid]} listener
         {:keys [clientKey replSessionKeys]} connection]
     (vscode/window.showInformationMessage
@@ -172,25 +180,70 @@
 
 (defonce ^:private connecting? (atom false))
 
-(defn- ^:async connect-plan! [plan extension]
+(defn- assert-trusted-workspace! []
+  (when-not vscode/workspace.isTrusted
+    (fail! "Trust this workspace before using the repository REPL launcher.")))
+
+(defn- ^:async activate-calva! []
+  (assert-trusted-workspace!)
+  (let [extension (vscode/extensions.getExtension "betterthantomorrow.calva")]
+    (when-not extension (fail! "Install Calva before using this launcher."))
+    (when-not (.-isActive extension) (await (.activate extension)))
+    extension))
+
+(defn ^:async connect-to-running!
+  "Get a Calva connection for an already verified endpoint in this window."
+  [{:keys [project-root connect-sequence host port]}]
+  (when-not (and (string? project-root) (path/isAbsolute project-root)
+                 (fs/existsSync project-root) (.isDirectory (fs/statSync project-root)))
+    (fail! "Provide an existing absolute Project Root directory."))
+  (when-not (and (string? (:name connect-sequence)) (string? (:projectType connect-sequence)))
+    (fail! "Provide a Calva connect sequence with name and projectType."))
+  (when-not (and (string? host) (not (str/blank? host)) (= host (str/trim host))
+                 (integer? port) (<= 1 port 65535))
+    (fail! "Provide the verified host and an integer port from 1 to 65535."))
+  (when-not (compare-and-set! connecting? false true)
+    (fail! "A REPL connection request is already in progress."))
+  (try
+    (let [root (fs/realpathSync project-root)
+          sequence (assoc (connect-options connect-sequence) :projectRootPath [root])
+          endpoint {:host host :port port}
+          extension (await (activate-calva!))
+          existing (check-connection (list-connections extension) root endpoint)
+          connection (or existing
+                         (do
+                           (await (vscode/commands.executeCommand
+                                    "calva.connect" (clj->js {:host host :port (str port)
+                                                             :connectSequence sequence})))
+                           (or (check-connection (list-connections extension) root endpoint)
+                               (fail! "Calva did not register this connection. Check Calva's connection log."))))
+          {:keys [clientKey replSessionKeys]} connection]
+      (check-browser-build! extension sequence connection)
+      (when-not (and (seq replSessionKeys)
+                     (every? #(and (string? %) (not (str/blank? %))) replSessionKeys))
+        (fail! (str "Calva connection " clientKey " has no usable session keys. Check REPL Sessions.")))
+      {:action (if existing "reused" "connected")
+       :project-root root
+       :host host
+       :port port
+       :clientKey clientKey
+       :replSessionKeys replSessionKeys
+       :connection connection})
+    (finally (reset! connecting? false))))
+
+(defn- ^:async connect-plan! [plan]
+  (assert-trusted-workspace!)
   (let [guide (path/join (:launcher/repository plan) (get-in plan [:launcher/target :guide]))]
-    (when-not (compare-and-set! connecting? false true)
-      (fail! "A CLR Star Bridge connection request is already in progress."))
     (try
-      (let [{:keys [host port] :as listener} (inspect-listener plan)
+      (let [listener (inspect-listener plan)
             sequence (:launcher/sequence plan)
-            root (first (:projectRootPath sequence))]
-        (if-let [connection (check-connection (list-connections extension) root listener)]
-          (report-connection "reused" extension plan listener connection)
-          (do
-            (await (vscode/commands.executeCommand
-                     "calva.connect" (clj->js {:host host :port (str port) :connectSequence sequence})))
-            (if-let [connection (check-connection (list-connections extension) root listener)]
-              (report-connection "connected" extension plan listener connection)
-              (fail! "Calva did not register this connection. Check Calva's connection log.")))))
+            {:keys [action connection]} (await (connect-to-running!
+                                                 (assoc listener
+                                                        :project-root (first (:projectRootPath sequence))
+                                                        :connect-sequence sequence)))]
+        (report-connection action plan listener connection))
       (catch :default error
-        (fail! (str (.-message error) " See " guide ".")))
-      (finally (reset! connecting? false)))))
+        (fail! (str (.-message error) " See " guide "."))))))
 
 (defn active-file []
   (let [uri (some-> vscode/window.activeTextEditor .-document .-uri)]
@@ -216,20 +269,16 @@
       (when picked (nth plans (.-index picked))))))
 
 (defn ^:async launch-plan! [plan]
-  (when-not vscode/workspace.isTrusted
-    (fail! "Trust this workspace before using the repository REPL launcher."))
-  (let [extension (vscode/extensions.getExtension "betterthantomorrow.calva")]
-    (when-not extension (fail! "Install Calva before using this launcher."))
-    (when-not (.-isActive extension) (await (.activate extension)))
-    (if (:launcher/target plan)
-      (await (connect-plan! plan extension))
-      (do
-        (await (vscode/commands.executeCommand
-                 "calva.jackIn"
-                 (clj->js {:connectSequence (:launcher/sequence plan)})))
-        {:launcher/repository (:launcher/repository plan)
-         :launcher/project-root (get-in plan [:launcher/sequence :projectRootPath])
-         :launcher/sequence-name (get-in plan [:launcher/sequence :name])}))))
+  (if (:launcher/target plan)
+    (await (connect-plan! plan))
+    (do
+      (await (activate-calva!))
+      (await (vscode/commands.executeCommand
+               "calva.jackIn"
+               (clj->js {:connectSequence (:launcher/sequence plan)})))
+      {:launcher/repository (:launcher/repository plan)
+       :launcher/project-root (get-in plan [:launcher/sequence :projectRootPath])
+       :launcher/sequence-name (get-in plan [:launcher/sequence :name])})))
 
 (defn ^:async launch!
   ([] (await (launch! (active-file))))

@@ -165,6 +165,12 @@ REPL 出力ファイルからの起動、設定不足、別の Git ルートを�
 
 接続専用項目は Windows 上でポートファイルと実際の IPv4 loopback 待受を照合する。バックエンドは lab の .NET 実行ファイルとアプリの host lock、フロントは shadow-cljs の PID ファイルと lab の Java 実行ファイルも確認する。これはローカルの起動情報による確認なので、評価前に CLR の PID・作業ディレクトリやブラウザーの runtime・URL も確認する。Calva に同じ Project Root・接続先・接続 ID を確認できる接続があれば再利用する。待受や接続を一意に確認できない場合は、表示された理由を読み、[バックエンドの準備](../app-projects/clr-star-bridge/README.md#初回準備と起動)または[フロントの準備](../app-projects/clr-star-bridge/browser/README.md#準備起動)で照合する。
 
+#### 接続先を明示して呼び出す
+
+Joyrideでclone内の `scripts/joyride/repository_repl.cljs` を `joyride/load-file` で読み込むと、`repository-repl/connect-to-running!` を呼び出せる。引数は `:project-root`（実際の絶対ディレクトリ）、`:connect-sequence`（既存Calva定義1件をキーワードキーのmapにしたもの）、`:host`、`:port`（整数）。hostとportは対象の既存手順で待受を確認して渡す。定義内の `projectRootPath` は呼び出し時のProject Rootで置き換える。
+
+戻り値のPromiseから `:action`（`"reused"` または `"connected"`）、`:clientKey`、`:replSessionKeys` を取得する。IDとキーはCalva一覧の実値。定義にshadow-cljsの既定buildがあれば、その接続IDのCLJSセッションも照合する。競合や照合失敗は理由付きのエラーで通知する。評価時は取得したキーと名前空間を明示し、ブラウザーでは対象タブのruntimeも選ぶ。
+
 ### 手動起動と接続
 
 ルートhostの準備・起動・接続は[最小手順](#ルートclr-hostの最小準備起動接続)にまとめる。Web用hostの起動は各アプリのREADMEを参照。手動起動したCLR hostへの接続は、Calvaの
