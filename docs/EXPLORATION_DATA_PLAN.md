@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | A1 レシピの目次と検索 | 固定目次12件をREPLとWebから一覧・検索できる。利用側の1件目次でも、目的語からコード・使い方・関連作業記録へ到達し、検索用CLRとレシピの実行先を区別できた。利用側でのレシピ実行とA2形式での保存はこの試行の範囲外。 [レシピ目次ガイド「利用側1例の確認」](RECIPE_CATALOG.md#利用側1例の確認) | ほかの利用側への適用。多数件・複数リポジトリの統合検索、自動収集、外部目次のWeb統合は未確認 |
 | A2 観察の保存・比較・再開 | 架空例に加え、[通知前後](../app-projects/clr-star-bridge/browser/OBSERVATION.md)と[Reactカウンター](../app-projects/clr-star-bridge/browser/REACT_COUNTER_OBSERVATION.md#ファイルだけで再開する)の実観察2例を確認した。Reactの4段階は完成EDNから別CLRで値・診断・差分・関連フォームを復元でき、[専用ページ](../app-projects/clr-star-bridge/browser/README.md#保存済みカウンター観察を画面で見返す)で再観察せずに閲覧できる。 | ほかの実観察への適用、CLR・JVM・ブラウザー間の受渡しと値域の往復検査、関連IDの自動探索 |
-| 支援 REPL接続と評価先の照合 | 明示入口でCLR Star Bridgeのフロントに新規接続し、runtime・ページを照合して通知欄を読み取った。バックエンドと別リポジトリの通常作業用JVMでは既存接続を再利用した。対象一覧からの3状態判定とJoyride向け引数生成を前後端でオフライン検査した。 [明示接続の手順](CALVA_CLR.md#接続先を明示して呼び出す) · [確認範囲](#joyrideの確認範囲) | CLR Star Bridgeの対象一覧経由の停止判定とフロントの稼働判定は実機未確認。明示入口でのフロント再利用と、今回の変更でのJack-inも未確認 |
+| 支援 REPL接続と評価先の照合 | CLR Star Bridgeのフロントは、対象一覧から実環境の `:ready` と接続引数を取得し、Joyrideで新規接続して `:browser` のCLJSセッションとruntime・URL・page-idを照合し、通知欄を1件読み取った。別リポジトリのフロントは `:stopped` から所有側の既存スクリプトで起動し、`:ready` の引数で新規接続してCLJSセッションとログイン画面のruntimeを照合した。CLR Star Bridgeの前後端で3状態と接続引数生成をオフライン検査した。CLR Star Bridgeのバックエンドと別リポジトリの通常作業用JVMでは既存接続を再利用した。 [共通規約案](REPL_TARGET_CONTRACT.md) · [明示接続の手順](CALVA_CLR.md#接続先を明示して呼び出す) · [確認範囲](#joyrideの確認範囲) | CLR Star Bridgeの対象一覧経由の `:stopped`、今回の経路でのフロント既存接続の再利用、今回の変更でのJack-inは実機未確認。別リポジトリのフロントではログイン・業務用DB接続・ログイン後の画面読み取りは未実施 |
 | 支援 所有側の明示起動と運用 | 別リポジトリで通常JVMだけを停止し、同じWSLcセッション・共有コンテナで `:stopped` → fake起動 → `:ready` と4接続引数の取得まで確認した。フロント・共有コンテナ・転送プロセスを維持し、通常照会ではfakeを不一致として拒否した。切り替え・中止条件を人とAI共通の所有側手順に追記した。 [適用結果と境界](#所有側の明示起動と運用の適用結果) | 通常DataSourceへの復帰・業務用DB接続は実機未確認。このfake試行での新規Calva接続・業務評価は範囲外。共通入口による自動停止・切り替えは追加しない |
 | B1 共通契約と入口 | Windows／WSLcの実行、状態確認、期限付き待機、ログ取得・追従・中止を支援する。準備完了確認は共通C#部品をPowerShellとCLRから呼べる。 [WSLc支援文書「現在地」](WSLC_HOST_SUPPORT.md#現在地) · [準備完了確認の共通入口](WSLC_HOST_SUPPORT.md#準備完了確認の共通入口b1b2) | 適用先で必要になったログ・実行・中止の入口を追加する |
 | B2 lab単独の検査 | 模擬応答・一時HTTP・専用の実WSLcで準備完了確認と後始末を検証した。 [準備完了確認の検査結果](WSLC_HOST_SUPPORT.md#検査と2026-12-19の結果) · [実WSLcによる追加確認](WSLC_HOST_SUPPORT.md#実wslcによる追加確認2026-12-19) | 適用先固有の処理と失敗分岐を検査する |
@@ -54,9 +54,11 @@ flowchart LR
 
 `658871f` の明示入口では、CLR Star Bridgeのバックエンドと別リポジトリの通常作業用JVMで同じ入口から既存接続を再利用し、Calvaに登録された実際の接続IDとセッションキーを取得した。別リポジトリのファイルを開いた状態でも明示した対象が返った。Codexの直接Calva MCPの一覧と照合し、読み取り式が返すPIDと作業ディレクトリが待受側と一致した。 [明示入口とガイドの変更](https://github.com/sti-mtokamae/wslc-clr-lab/commit/658871f85e9d9536caba0f7176869ae4187135ab)
 
-フロントの追加試行では、Joyrideの明示入口 `connect-to-running!` から稼働済みのshadow-cljsへCalvaで新規接続した。返された接続IDとセッションキーをCodexの直接Calva MCPの一覧で照合し、CLJSセッションと `:browser` の対象runtimeを明示して `browser/status` を評価した。専用タブ側で別に確認したURLとpage-idの両方が一致した後、同じruntimeで既存の `capture-notice` と `read-notice` を使い、通知欄の見出しと本文を1回取得して `:observed` を確認した。 [Calvaガイド「接続先を明示して呼び出す」](CALVA_CLR.md#接続先を明示して呼び出す) · [ブラウザーの状態確認](../app-projects/clr-star-bridge/browser/OBSERVATION.md#ブラウザーの状態確認) · [通知DOMの取得フォーム](../app-projects/clr-star-bridge/browser/OBSERVATION.md#2-通知前後のdomを取得する)
+CLR Star Bridgeフロントの対象一覧経由の試行では、実環境で `:ready` と接続引数を取得し、その引数をJoyrideの明示入口 `connect-to-running!` に渡して稼働済みのshadow-cljsへCalvaで新規接続した。返された接続IDとセッションキーをCodexの直接Calva MCPの一覧で照合し、CLJSセッションと `:browser` の対象runtimeを明示して `browser/status` を評価した。専用タブ側で別に確認したURLとpage-idの両方が一致した後、同じruntimeで既存の `capture-notice` と `read-notice` を使い、通知欄の見出しと本文を1回取得して `:observed` を確認した。 [Calvaガイド「接続先を明示して呼び出す」](CALVA_CLR.md#接続先を明示して呼び出す) · [ブラウザーの状態確認](../app-projects/clr-star-bridge/browser/OBSERVATION.md#ブラウザーの状態確認) · [通知DOMの取得フォーム](../app-projects/clr-star-bridge/browser/OBSERVATION.md#2-通知前後のdomを取得する)
 
-追加試行の範囲はフロントの新規接続、評価先の照合、通知欄の読み取りまで。A2の実観察は、通知の更新・前後比較・EDN保存を行った既存例とReactカウンターの2例。明示入口でのフロント再利用と、今回の変更でのJack-inは実機未確認。
+別リポジトリのフロントでは、対象一覧の `:stopped` を確認して所有側の既存スクリプトで起動し、`:ready` の引数をJoyrideに渡して新規接続した。CLJSセッションとログイン画面のruntimeまで照合した。ログイン・業務用DB接続・ログイン後の画面読み取りは未実施。バックエンドのfake起動は別の試行として下記に記録する。
+
+対象一覧からの3状態判定とJoyride向け引数生成は、CLR Star Bridgeのフロントとバックエンドでオフライン検査済み。CLR Star Bridgeの対象一覧経由の `:stopped`、今回の経路でのフロント既存接続の再利用、今回の変更でのJack-inは実機未確認。A2の実観察は、通知の更新・前後比較・EDN保存を行った既存例とReactカウンターの2例。
 
 ### 所有側の明示起動と運用の適用結果
 
@@ -85,7 +87,7 @@ flowchart LR
 直近は次の順で、既存資産を使う調査を優先する。残件を埋めるためだけに共有JVM・コンテナ・ブラウザーを再起動しない。
 
 1. **目次から調査を再開する**。実際の問いを1件選び、A1でレシピと所有側の記録を探し、A2で前回の根拠・次のフォーム・実行先・実行前の条件まで辿る。調査に必要なら既存接続を再利用して評価し、次回に必要な結果を所有側へ残す。検索・再説明・接続・承認の手数を記録し、保存できたことと調査負担が減ったことを区別する。
-2. **運用上の残件は必要な機会に確認する**。明示入口でのフロント再利用は対象のCalva接続が既にあるとき、Jack-inは通常の起動が必要なときに確認する。別リポジトリの通常DataSourceへの復帰はDBが利用可能なとき、所有側の切り替え手順に従って行う。接続引数取得までの依頼では新規接続やDB評価に進まない。 [明示接続の手順](CALVA_CLR.md#接続先を明示して呼び出す) · [ブラウザーREPLの準備・起動](../app-projects/clr-star-bridge/browser/README.md#準備起動)
+2. **運用上の残件は必要な機会に確認する**。CLR Star Bridgeの対象一覧経由の `:stopped` は対象が停止している機会に確認する。今回の経路でのフロント再利用は対象のCalva接続が既にあるとき、Jack-inは通常の起動が必要なときに確認する。別リポジトリの通常DataSourceへの復帰はDBが利用可能なとき、所有側の切り替え手順に従って行う。接続引数取得までの依頼では新規接続やDB評価に進まない。 [明示接続の手順](CALVA_CLR.md#接続先を明示して呼び出す) · [ブラウザーREPLの準備・起動](../app-projects/clr-star-bridge/browser/README.md#準備起動)
 3. **XTDBは調査での有用性を確かめる**。C・Dの最小実証を基盤の未実装としてやり直さず、新しい問いで正本への到達と版照合を確認し、ファイル検索との差と承認・待ち時間を記録する。再試行・打ち切りや保持方式の未検証部分は残し、常設・全目次統合は効果と運用負担を見て判断する。
 
 ブラウザー固有のiframe対応・runtime追従は[ブラウザーREPLの下位計画](../browser-repl/README.md#次の実験)で扱う。
