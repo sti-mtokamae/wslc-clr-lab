@@ -10,7 +10,7 @@
 
 ### 見つけ方の最小案
 
-選んだcloneのREADMEから、既存のCalva定義・準備手順・待受確認に辿る。機械可読な一覧の試行として、cloneルートの [`.vscode/repl-targets.edn`](../.vscode/repl-targets.edn) にCLR Star Bridgeのバックエンド1件を登録した。接続定義や起動手順の正本は既存ファイルに置き、一覧には複製しない。共通形式としての採用や他の対象への展開は今後の範囲。
+選んだcloneのREADMEから、既存のCalva定義・準備手順・待受確認に辿る。機械可読な一覧の試行として、cloneルートの [`.vscode/repl-targets.edn`](../.vscode/repl-targets.edn) にCLR Star Bridgeのバックエンドとフロントエンドを1件ずつ登録した。接続定義や起動手順の正本は既存ファイルに置き、一覧には複製しない。共通形式としての採用や他の対象への展開は今後の範囲。
 
 例えば、ある観察用アプリのREADMEから次の1件が案内されているとする。パスと名前は架空の例。
 
@@ -57,7 +57,7 @@
 | バックエンド（CLR） | 選んだcloneの `.vscode/settings.json` とJoyrideメニューのバックエンド項目。Project Rootはアプリのディレクトリ。接続専用の項目では既存定義をGeneric・CLJSなしにして使う。 [.NET側の準備手順](../app-projects/clr-star-bridge/README.md#初回準備と起動) | アプリの `.nrepl-port` とWindowsのIPv4 loopback待受を照合し、PID・labの.NET実行ファイル・アプリのhost lockを確認する。接続後はCalva一覧とCLR自身のPID・作業ディレクトリを照合する。 |
 | フロントエンド（shadow-cljs） | 同じ設定ファイルとJoyrideメニューのフロントエンド項目。Project Rootはアプリの `browser`、CLJS buildは `:browser`。 [ブラウザー側の準備手順](../app-projects/clr-star-bridge/browser/README.md#準備起動) | shadow-cljsのポートファイル・PIDファイルをWindowsのIPv4 loopback待受と照合し、labのJava実行ファイルも確認する。Calvaの接続・buildを照合した後、評価側がruntimeを選び、対象タブのURL・page-idを確認する。 |
 
-現行メニューは開いたファイルからcloneを求め、接続専用項目では専用スクリプトにProject Rootと前後端の区別を渡す。従来の呼び出しでは成功時にホスト・ポート・PIDを返し、失敗時は理由付きで停止する。接続専用項目は前後端の照合に使え、起動用のJack-inは別の既存操作。バックエンドの明示指定では、同じスクリプトの `-ReportStatus` で3状態と根拠を取得できる。[Calvaガイド](CALVA_CLR.md#joyride-から稼働済みの-clr-star-bridge-に接続する) · [待受確認スクリプト](../scripts/joyride/inspect-clr-star-listener.ps1)
+現行メニューは開いたファイルからcloneを求め、接続専用項目では専用スクリプトにProject Rootと前後端の区別を渡す。従来の呼び出しでは成功時にホスト・ポート・PIDを返し、失敗時は理由付きで停止する。接続専用項目は前後端の照合に使え、起動用のJack-inは別の既存操作。前後端とも、同じスクリプトの `-ReportStatus` で3状態と根拠を取得できる。[Calvaガイド](CALVA_CLR.md#joyride-から稼働済みの-clr-star-bridge-に接続する) · [待受確認スクリプト](../scripts/joyride/inspect-clr-star-listener.ps1)
 
 ### cloneと対象IDを明示する試行
 
@@ -65,14 +65,19 @@
 
 ```powershell
 bb scripts/joyride/repl_targets.clj (Get-Location).Path clr-star-backend
+bb scripts/joyride/repl_targets.clj (Get-Location).Path clr-star-frontend
 ```
 
 この[読取り専用の入口](../scripts/joyride/repl_targets.clj)は、対象IDに対応する既存のCalva定義を選び、実在する絶対Project Rootに解決する。clone・対象・定義・パスを一意に解決できない場合は理由付きで終了する。稼働確認まで進んだ場合はEDNで `:target-id`、`:state`、`:checked-at`、`:reason`、`:evidence` を返す。
 
 - `:ready`（接続可能）は実待受と所有者を照合できた状態。結果の `:connect-args` が既存の `repository-repl/connect-to-running!` に渡す4項目。
-- `:stopped`（停止中）は対象アプリの既存のホストロックが非保持で、ポートファイルも存在しないことを読取りで確認できた状態。準備手順を `:prepare` で返す。
+- `:stopped`（停止中）は、バックエンドでは既存のホストロックが非保持でポートファイルも存在しない状態。フロントでは、ポート・PIDファイルを読めたうえで、記録された待受とPID、および候補となるWindows上のJavaプロセスが存在しないことを繰り返し確認した状態。準備手順を `:prepare` で返す。
 - `:unknown`（照合できない）は根拠が不足または矛盾する状態。ロックやポートファイルの欠落だけでは停止中と判定しない。
 
 `:stopped` と `:unknown` には `:connect-args` がない。この入口自体はCalvaに接続しない。
 
-今回の試行では、稼働中のバックエンドから接続引数を取得し、停止中と照合不能は検査データで確認した。実環境での停止中の判定と、この引数を使った接続操作は未確認。保存済みの実機試行では、旧メニューでバックエンドの再利用とフロントエンドの新規接続・再利用を確認した。明示入口ではバックエンドの再利用と、フロントエンドの新規接続、Calva一覧との照合、URL・page-idが一致するruntimeでの読み取りまで確認した。明示入口でのフロントエンド再利用は未確認。[既存の試行記録](EXPLORATION_DATA_PLAN.md#joyrideの確認範囲)
+フロントでは既存のshadow-cljs定義の既定build `:browser` を渡す。待受が照合できれば、タブのruntimeが未登録でも `:ready` になる。接続側はJoyrideで接続IDに属する `:browser` のCLJSセッションを確認する。評価側は最新のruntime一覧から対象を選び、実際のタブのURL・page-idを照合する。runtime・URL・page-idは接続引数に含めない。
+
+バックエンドの試行では、稼働中の実環境から接続引数を取得し、停止中と照合不能は検査データで確認した。フロントの試行では、3状態と接続引数をオフライン検査で確認した。実環境ではポート・PIDファイルがなく、判定は `:unknown` だった。実環境のフロントでの `:ready` と `:stopped` は未確認。
+
+保存済みの実機試行では、旧メニューでバックエンドの再利用とフロントエンドの新規接続・再利用を確認した。明示入口ではバックエンドの再利用と、フロントエンドの新規接続、Calva一覧との照合、URL・page-idが一致するruntimeでの読み取りまで確認した。明示入口でのフロントエンド再利用は未確認。[既存の試行記録](EXPLORATION_DATA_PLAN.md#joyrideの確認範囲)

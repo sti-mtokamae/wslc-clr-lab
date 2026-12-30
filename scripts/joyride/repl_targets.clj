@@ -41,7 +41,7 @@
               {:selection value :matches (count matches)}))
     (first matches)))
 
-(defn- connect-sequence [root project-root {:keys [file name]}]
+(defn- connect-sequence [root project-root role {:keys [file name]}]
   (when-not (nonblank? name)
     (reject "The Calva definition needs a name." {:file file}))
   (let [settings (slurp (str (resolve-in-clone root file :file)) :encoding "UTF-8")
@@ -53,8 +53,17 @@
                    (nonblank? (:projectType definition))
                    (= project-root (resolve-in-clone root (str (apply fs/path segments)) :directory)))
       (reject "Calva definition does not resolve to the target Project Root." {:name name}))
-    (-> (select-keys definition [:name :replSessionNames :menuSelections])
-        (assoc :projectType "generic" :cljsType "none" :projectRootPath [(str project-root)]))))
+    (let [options (-> (select-keys definition [:name :projectType :cljsType :replSessionNames :menuSelections])
+                      (assoc :projectRootPath [(str project-root)]))]
+      (case role
+        :backend (assoc options :projectType "generic" :cljsType "none")
+        :frontend (do
+                    (when-not (and (= "shadow-cljs" (:projectType options) (:cljsType options))
+                                   (contains? #{"browser" ":browser"}
+                                              (get-in options [:menuSelections :cljsDefaultBuild])))
+                      (reject "Frontend Calva definition must select the shadow-cljs :browser build."
+                              {:name name}))
+                    options)))))
 
 (defn resolve-target [clone target-id]
   (when-not (and (nonblank? clone) (fs/directory? clone))
@@ -65,12 +74,15 @@
     (let [targets (read-targets (resolve-in-clone root ".vscode/repl-targets.edn" :file))
           target (find-one targets :id target-id "REPL target")
           project-root (resolve-in-clone root (:project-root target) :directory)]
-      (when-not (and (= :backend (:role target)) (= "backend" (get-in target [:listener :target])))
-        (reject "Only the CLR Star Bridge backend is supported by this probe." {:target-id target-id}))
+      (when-not (contains? #{[:backend "backend"] [:frontend "frontend"]}
+                           [(:role target) (get-in target [:listener :target])])
+        (reject "Expected a CLR Star Bridge backend or frontend with the matching listener probe."
+                {:target-id target-id}))
       (resolve-in-clone root (get-in target [:prepare :file]) :file)
+      (resolve-in-clone root (get-in target [:listener :guide]) :file)
       (assoc target
              :project-root (str project-root)
-             :connect-sequence (connect-sequence root project-root (:connect target))
+             :connect-sequence (connect-sequence root project-root (:role target) (:connect target))
              :listener-script (str (resolve-in-clone root (get-in target [:listener :file]) :file))))))
 
 (defn- valid-time? [value]
@@ -79,17 +91,27 @@
             (catch java.time.format.DateTimeParseException _ false))))
 
 (defn- valid-ready? [target {:keys [host port pid reason evidence]}]
-  (and (= reason "verified-loopback-listener")
-       (= host "127.0.0.1")
+  (and (= host "127.0.0.1")
        (integer? port) (<= 1 port 65535)
        (integer? pid) (pos? pid)
        (= (:project-root target) (:projectRoot evidence))
-       (= [pid port 1 "held"] ((juxt :listenerPid :recordedPort :listenerCount :hostLock) evidence))))
+       (= [pid port 1] ((juxt :listenerPid :recordedPort :listenerCount) evidence))
+       (case (:role target)
+         :backend (and (= reason "verified-loopback-listener") (= "held" (:hostLock evidence)))
+         :frontend (and (= reason "verified-shadow-cljs-listener") (= pid (:recordedPid evidence))
+                        (nonblank? (:executable evidence)))
+         false)))
 
 (defn- valid-stopped? [target {:keys [reason evidence]}]
-  (and (= reason "idle-host-lock")
-       (= (:project-root target) (:projectRoot evidence))
-       (= ["idle" "absent"] ((juxt :hostLock :portFile) evidence))))
+  (and (= (:project-root target) (:projectRoot evidence))
+       (case (:role target)
+         :backend (and (= reason "idle-host-lock")
+                       (= ["idle" "absent"] ((juxt :hostLock :portFile) evidence)))
+         :frontend (and (= reason "shadow-cljs-process-absent")
+                        (integer? (:recordedPid evidence)) (pos? (:recordedPid evidence))
+                        (integer? (:recordedPort evidence)) (<= 1 (:recordedPort evidence) 65535)
+                        (= [false 0 0] ((juxt :recordedPidPresent :javaProcessCount :listenerCount) evidence)))
+         false)))
 
 (defn target-response [target {:keys [state reason detail checkedAt evidence host port] :as probe}]
   (let [base {:target-id (:id target) :checked-at checkedAt :reason reason :detail detail :evidence evidence}]
