@@ -173,6 +173,8 @@ Joyrideでclone内の `scripts/joyride/repository_repl.cljs` を `joyride/load-f
 
 戻り値のPromiseから `:action`（`"reused"` または `"connected"`）、`:clientKey`、`:replSessionKeys` を取得する。IDとキーはCalva一覧の実値。定義にshadow-cljsの既定buildがあれば、その接続IDのCLJSセッションも照合する。競合や照合失敗は理由付きのエラーで通知する。評価時は取得したキーと名前空間を明示し、ブラウザーでは対象タブのruntimeも選ぶ。
 
+接続後はCalva一覧のProject Rootとセッションを照合し、REPLで評価先のプロセスも確認する。DBを使う場合は、所有側の手順で実際の接続先と読取りを別途確認する。[新PCでの新規接続・再利用とDB確認の例](EXPLORATION_DATA_PLAN.md#新pcでの共有replと業務用dbの確認)
+
 ### 手動起動と接続
 
 ルートhostの準備・起動・接続は[最小手順](#ルートclr-hostの最小準備起動接続)にまとめる。Web用hostの起動は各アプリのREADMEを参照。手動起動したCLR hostへの接続は、Calvaの
