@@ -5,30 +5,22 @@
 
 現在は **CLR Star Bridge** を主な題材に、レシピを探し、観察結果を保存・比較し、記録から調査を再開できる。実機で確認した範囲は[到達点と残る確認](#到達点と残る確認)、開発の現在地と次の作業は[全体計画](docs/EXPLORATION_DATA_PLAN.md)を参照。
 
-## まず一巡する
-
-アプリやREPLを起動せずに、[保存済みのReactカウンター観察](app-projects/clr-star-bridge/browser/observations/react-counter-resume-20261229.md)を見返せます。完成EDN、次に参照するフォームとその実行先を確認できます。
-
-今回はCLR Star Bridgeの通知画面を使って、表示を変え、結果を観察し、記録から調査を再開する流れを試します。
-
-1. **画面を開く**。アプリとブラウザーを準備します。[準備・接続](app-projects/clr-star-bridge/browser/OBSERVATION.md#1-アプリとブラウザーを準備する)
-2. **通知を変える**。変更前と変更後の表示を読み取ります。[操作・観察](app-projects/clr-star-bridge/browser/OBSERVATION.md#2-通知前後のdomを取得する)
-3. **変化を残す**。観察した結果を保存し、前後を比較します。[結果の受渡し](app-projects/clr-star-bridge/browser/OBSERVATION.md#3-jvm経由で本文をファイルへ渡す) → [保存・比較](app-projects/clr-star-bridge/browser/OBSERVATION.md#4-clrで記録として保存比較する)
-4. **記録を読み返す**。アプリを起動せず、結果と使った手順を確認します。[再開](app-projects/clr-star-bridge/browser/OBSERVATION.md#5-保存したファイルから再開する)
-
-詳しい手順と実施結果は[通知観察の記録](app-projects/clr-star-bridge/browser/OBSERVATION.md)、終了方法は[停止](app-projects/clr-star-bridge/browser/README.md#所有範囲と終了)にあります。
-
 ## 目的から選ぶ
+
+初めて試すなら、[まず一巡する](#まず一巡する)から、通知の操作・観察・保存・読み返しを体験できます。
 
 ### 探す・記録から再開する
 
-| やりたいこと | 入口 | 補足 |
-| --- | --- | --- |
-| レシピをWebで探す | [HTTP起動から `/recipes` の表示まで](app-projects/clr-star-bridge/README.md#初回準備と起動) → [検索・詳細の使い方](docs/RECIPE_CATALOG.md#webから一覧検索詳細を見る) | HTTP起動後の閲覧にREPL接続は不要 |
-| レシピをREPLで探す | [目次のロード・一覧・検索・参照先取得](docs/RECIPE_CATALOG.md#最初に開くレシピ) | 見つけたレシピの実行先と前提条件も確認する |
-| 保存済みの観察から再開する | [CLR Star Bridgeの再開入口](app-projects/clr-star-bridge/README.md#replで探す保存済み観察から再開する)／[記録の引継ぎ](docs/OBSERVATION_RECORDS.md#clone後の開始と過去の記録の引継ぎ) | 別環境へ移す場合は引継ぎ手順へ進む |
-| 人とAIを共有REPLへ接続する | [Calvaの導入・接続・終了](docs/CALVA_CLR.md)／[AIのMCP接続](docs/CALVA_CLR.md#aiからmcpで共有replへ接続する) | |
-| cloneと対象を明示して稼働先を照合する | [対象一覧・3状態判定・共有入口への受渡し](docs/REPL_TARGET_CONTRACT.md)／[Joyrideの明示接続](docs/CALVA_CLR.md#接続先を明示して呼び出す) | 起動・停止は所有側の手順。接続引数取得と実際の接続・評価は別段階 |
+| 手元の手がかり | 次に開くもの |
+| --- | --- |
+| 確かめたい操作や問い | [レシピの固定目次](recipes/catalog.edn)からコード・実行先・観察例を探す。[REPLから検索](docs/RECIPE_CATALOG.md#最初に開くレシピ)／[Webで検索](docs/RECIPE_CATALOG.md#webから一覧検索詳細を見る) |
+| 前回の観察記録や保存済みEDN | [CLR Star Bridgeの再開入口](app-projects/clr-star-bridge/README.md#replで探す保存済み観察から再開する)から観察結果と評価フォームを確認する。[別環境への引継ぎ](docs/OBSERVATION_RECORDS.md#clone後の開始と過去の記録の引継ぎ) |
+| スタックトレースや過去の調査の症状 | 症状から正本の見出しを探し、当時の根拠と再開条件を読む。[XTDBを使った再開とファイル検索への切替](docs/EXPLORATION_DATA_PLAN.md#d-調査の再開とファイル検索への切替) |
+| 評価したいフォームと対象clone | 目次の `:runtime` と `:requires` を読み、評価先を照合する。[対象一覧と状態判定](docs/REPL_TARGET_CONTRACT.md)／[Joyrideの明示接続](docs/CALVA_CLR.md#接続先を明示して呼び出す) |
+
+たとえば「外枠を更新したとき、Reactカウンターの値は保たれるか」なら、アプリやREPLを起動せずに保存済みEDNで確かめられます。その記録から、現行環境で再確認するときのフォームと評価先にも辿れます。[保存済みのReactカウンター観察](app-projects/clr-star-bridge/browser/observations/react-counter-resume-20261229.md)
+
+[Webの目次を開くにはCLR Star BridgeのHTTPを起動](app-projects/clr-star-bridge/README.md#初回準備と起動)します。閲覧時のREPL接続は不要です。共有REPLで実際に評価するときは、[Calvaの導入・接続・終了](docs/CALVA_CLR.md)と[AIのMCP接続](docs/CALVA_CLR.md#aiからmcpで共有replへ接続する)を参照してください。対象の起動・停止は、対象を所有するリポジトリの手順に従います。
 
 ### 対象を調べる・動かす
 
@@ -43,11 +35,23 @@
 
 | やりたいこと | 入口 | 補足 |
 | --- | --- | --- |
-| 別のアプリへ観察・保存を適用する | [共用ブラウザーREPL](browser-repl/README.md)／[観察記録の契約](docs/OBSERVATION_RECORDS.md)／[複数リポジトリの目次管理](docs/RECIPE_CATALOG.md#目次の管理と複数リポジトリからの読込み) | |
+| 別のリポジトリの目次から調査を再開する | [外部目次の読込み](docs/RECIPE_CATALOG.md#目次の管理と複数リポジトリからの読込み)／[別リポジトリでの再開例](docs/EXPLORATION_DATA_PLAN.md#別リポジトリでの目次と共有replの再利用) | 目次・レシピ・観察記録は利用側で管理する |
+| 別のアプリへ観察・保存を適用する | [共用ブラウザーREPL](browser-repl/README.md)／[観察記録の契約](docs/OBSERVATION_RECORDS.md) | |
 | 別の開発環境からWindows／WSLc支援を使う | [共通部品と利用側の責務・PowerShell／REPL入口](docs/WSLC_HOST_SUPPORT.md) | |
 | 開発の現在地・依存関係・次の作業を確認する | [探索ツールの全体計画](docs/EXPLORATION_DATA_PLAN.md)／[ブラウザー固有の残件](browser-repl/README.md#次の実験) | ブラウザー固有の残件は個別の改善計画（全体計画の下位計画）で扱う |
 
-### 到達点と残る確認
+## まず一巡する
+
+CLR Star Bridgeの通知画面で、表示を変え、結果を観察し、記録から調査を再開します。
+
+1. **画面を開く**。アプリとブラウザーを準備します。[準備・接続](app-projects/clr-star-bridge/browser/OBSERVATION.md#1-アプリとブラウザーを準備する)
+2. **通知を変える**。変更前と変更後の表示を読み取ります。[操作・観察](app-projects/clr-star-bridge/browser/OBSERVATION.md#2-通知前後のdomを取得する)
+3. **変化を残す**。観察した結果を保存し、前後を比較します。[結果の受渡し](app-projects/clr-star-bridge/browser/OBSERVATION.md#3-jvm経由で本文をファイルへ渡す) → [保存・比較](app-projects/clr-star-bridge/browser/OBSERVATION.md#4-clrで記録として保存比較する)
+4. **記録を読み返す**。アプリを起動せず、結果と使った手順を確認します。[再開](app-projects/clr-star-bridge/browser/OBSERVATION.md#5-保存したファイルから再開する)
+
+詳しい手順と実施結果は[通知観察の記録](app-projects/clr-star-bridge/browser/OBSERVATION.md)、終了方法は[停止](app-projects/clr-star-bridge/browser/README.md#所有範囲と終了)にあります。
+
+## 到達点と残る確認
 
 - **ファイルだけで探す・再開する**：目次検索と保存済み観察の読み返しに、対象アプリの起動やXTDBは必須ではない。まず記録から根拠と次の操作を確かめる。
 - **フロントの接続と対象照合**。CLR Star Bridgeでは対象一覧から新規接続し、対象ページを照合して通知欄を1件読み取った。別リポジトリでは既存手順での起動から新規接続、ログイン画面のruntime照合まで確認した。フロント経由のログイン、DB接続、ログイン後の画面読み取りは未実施。 [Joyrideの確認範囲](docs/EXPLORATION_DATA_PLAN.md#joyrideの確認範囲)
